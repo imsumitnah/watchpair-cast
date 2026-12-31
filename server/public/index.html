@@ -80,11 +80,12 @@ h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(
 
 <section id="room" hidden>
   <div>
-    <div class="row"><b id="roomName" class="grow"></b><button id="invite">Invite</button></div>
+    <div class="row"><b id="roomName" class="grow"></b><button id="lock" hidden>Lock group</button><button id="invite">Invite</button></div>
     <form class="row" id="ytform"><input id="ytlink" class="grow" placeholder="Search YouTube or paste a link">
       <button>Search</button><button type="button" id="ytclose" hidden>Close video</button></form>
     <div id="results" hidden></div>
     <div id="ytbox" hidden><div id="ytplayer"></div></div>
+    <div id="requests"></div>
     <div id="stage"><span id="idle" class="muted">No one is sharing a screen</span>
       <video id="video" autoplay playsinline muted hidden></video><canvas id="screen" hidden></canvas></div>
     <div id="hint" class="muted" hidden>Tap a profile marked ▶ to watch.</div>
@@ -133,10 +134,10 @@ function draw() {
   const shown = rooms.filter(r => (filter === 'All' || r.category === filter) && r.name.toLowerCase().includes(q));
   $('cards').replaceChildren(...shown.map(r => {
     const card = el('div', '', 'card');
-    const join = el('button', r.users.length >= r.max ? 'Full' : 'Join and talk now');
+    const join = el('button', r.users.length >= r.max ? 'Full' : r.locked ? '🔒 Join locked group' : 'Join and talk now');
     join.disabled = r.users.length >= r.max;
     join.onclick = () => enter(r.id);
-    card.append(el('b', r.name), el('div', r.category + ' · ' + r.users.length + '/' + r.max, 'muted'),
+    card.append(el('b', (r.locked ? '🔒 ' : '') + r.name), el('div', r.category + ' · ' + r.users.length + '/' + r.max, 'muted'),
       el('div', r.users.join(', ') || 'Empty', 'muted'), join);
     return card;
   }));
@@ -174,9 +175,6 @@ async function enter(id) {
   $('note').textContent = '';
   $('mic').textContent = 'Mic off';
   $('mic').className = '';
-  $('lobby').hidden = true;
-  $('room').hidden = false;
-  history.replaceState(null, '', '?room=' + id);
 
   ws = new WebSocket(wsBase + 'role=user&room=' + encodeURIComponent(id) + '&name=' + encodeURIComponent($('name').value) + '&vip=' + encodeURIComponent(stored('vip')) + '&plan=' + encodeURIComponent(stored('plan')));
   ws.binaryType = 'arraybuffer';
@@ -194,6 +192,11 @@ function leave(message) {
   mic = screenStream = null;
   live = false;
   watching = null;
+  owner = null;
+  co = [];
+  locked = false;
+  $('requests').replaceChildren();
+  $('lock').hidden = true;
   setVideo(null);
   $('results').hidden = true;
   $('log').replaceChildren();
@@ -264,6 +267,27 @@ function drop(id) {
   peers.delete(id);
 }
 
+let owner = null, co = [], locked = false;
+function ownerView() {
+  const mine = owner === myId || co.includes(myId);
+  $('lock').hidden = !mine;
+  $('lock').textContent = locked ? 'Unlock group' : 'Lock group';
+  if (!mine || !locked) $('requests').replaceChildren();
+  people();
+}
+$('lock').onclick = () => out({ type: 'lock', locked: !locked });
+function addRequest(m) {
+  document.getElementById('req-' + m.id)?.remove();
+  const row = el('div', '', 'row');
+  row.id = 'req-' + m.id;
+  const answer = ok => { out({ type: 'answer', id: m.id, ok }); row.remove(); };
+  const yes = el('button', 'Accept', 'on'), no = el('button', 'Decline');
+  yes.onclick = () => answer(true);
+  no.onclick = () => answer(false);
+  row.append(el('span', m.name + ' wants to join', 'grow'), yes, no);
+  $('requests').append(row);
+}
+
 // Whose video or screen I am watching: a user id, 'phone', 'video', or null.
 let watching = null;
 const videoOwner = () => !yt ? null : yt.by === myId || peers.has(yt.by) ? yt.by : 'video';
@@ -278,7 +302,7 @@ function people() {
     const show = hasShow(id);
     const tile = el('button', '', 'tile' + (id === watching ? ' watching' : ''));
     tile.type = 'button';
-    tile.append(el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), el('span', name));
+    tile.append(el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), el('span', (id === owner ? '👑 ' : co.includes(id) ? '🛡️ ' : '') + name));
     if (show) tile.append(el('small', id === watching ? 'Watching' : '▶ Watch'));
     tile.onclick = () => { if (show) watch(id); else watch(null); };
     return tile;
@@ -325,7 +349,21 @@ function say(name, text) {
 async function onMessage(e) {
   if (typeof e.data !== 'string') return media(e.data);
   const m = JSON.parse(e.data);
-  if (m.type === 'welcome') {
+  if (m.type === 'waiting') {
+    const cancel = el('button', 'Cancel request');
+    cancel.onclick = () => leave();
+    $('note').replaceChildren(el('div', 'Waiting for the owner to accept you...'), cancel);
+    return;
+  }
+  if (m.type === 'owner') { owner = m.owner; co = m.co; locked = m.locked; ownerView(); }
+  else if (m.type === 'request') addRequest(m);
+  else if (m.type === 'cancel') document.getElementById('req-' + m.id)?.remove();
+  else if (m.type === 'welcome') {
+    $('lobby').hidden = true;
+    $('room').hidden = false;
+    $('note').textContent = '';
+    history.replaceState(null, '', '?room=' + roomId);
+    owner = m.owner; co = m.co; locked = m.locked; ownerView();
     myId = m.id; ice = m.ice; live = m.live;
     $('roomName').textContent = m.room;
     $('code').textContent = m.code.replace(/(\d{3})(?=\d)/g, '$1 ');
