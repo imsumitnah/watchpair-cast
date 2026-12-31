@@ -27,6 +27,9 @@ button:disabled{opacity:.5}
 #stage video,#stage canvas{max-width:100%;max-height:100%}
 #ytbox{aspect-ratio:16/9;max-height:60vh;width:100%;background:#000;border-radius:18px;overflow:hidden;margin-bottom:12px}
 #ytbox iframe{width:100%;height:100%;border:0}
+#results{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));max-height:340px;overflow-y:auto;margin-bottom:12px}
+#results button{display:flex;flex-direction:column;gap:6px;text-align:left;padding:8px;overflow-wrap:anywhere}
+#results img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
 #people{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));margin-bottom:12px}
 .tile{background:linear-gradient(150deg,#12332c,#14191c);border:1px solid var(--line);border-radius:16px;padding:14px 8px;text-align:center;overflow-wrap:anywhere}
 .tile i{display:flex;width:48px;height:48px;margin:0 auto 8px;border-radius:50%;align-items:center;justify-content:center;background:var(--accent);color:#052019;font:700 20px system-ui}
@@ -63,8 +66,9 @@ aside{background:var(--panel);border:1px solid var(--line);border-radius:18px;pa
 <section id="room" hidden>
   <div>
     <div class="row"><b id="roomName" class="grow"></b><button id="invite">Invite</button></div>
-    <form class="row" id="ytform"><input id="ytlink" class="grow" placeholder="Paste a YouTube link">
-      <button>Play YouTube</button><button type="button" id="ytclose" hidden>Close video</button></form>
+    <form class="row" id="ytform"><input id="ytlink" class="grow" placeholder="Search YouTube or paste a link">
+      <button>Search</button><button type="button" id="ytclose" hidden>Close video</button></form>
+    <div id="results" hidden></div>
     <div id="ytbox" hidden><div id="ytplayer"></div></div>
     <div id="stage"><span id="idle" class="muted">No one is sharing a screen</span>
       <video id="video" autoplay playsinline muted hidden></video><canvas id="screen" hidden></canvas></div>
@@ -174,6 +178,7 @@ function leave(message) {
   mic = screenStream = null;
   live = false;
   setVideo(null);
+  $('results').hidden = true;
   $('log').replaceChildren();
   $('share').textContent = 'Share screen';
   $('share').className = '';
@@ -421,14 +426,39 @@ function onPlayer(e) {
   out({ type: 'yt', video: yt.video, playing, time: yt.time });
 }
 
-$('ytform').onsubmit = e => {
-  e.preventDefault();
-  const found = $('ytlink').value.match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|live|embed)\/)([\w-]{11})/);
-  if (!found) { $('note').textContent = 'That is not a YouTube video link.'; return; }
+function play(id) {
   $('note').textContent = '';
+  $('results').hidden = true;
   $('ytlink').value = '';
-  out({ type: 'yt', video: found[1], playing: true, time: 0 });
-  setVideo({ video: found[1], playing: true, time: 0 });
+  out({ type: 'yt', video: id, playing: true, time: 0 });
+  setVideo({ video: id, playing: true, time: 0 });
+}
+const plain = text => new DOMParser().parseFromString(text, 'text/html').documentElement.textContent;
+const message = text => { $('results').replaceChildren(el('div', text, 'muted')); $('results').hidden = false; };
+let searching = 0;
+
+$('ytform').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('ytlink').value.trim();
+  if (!q) return;
+  const link = q.match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|live|embed)\/)([\w-]{11})/);
+  if (link) return play(link[1]);
+  const mine = ++searching, room = roomId;
+  message('Searching...');
+  let data;
+  try { data = await (await fetch('/search?' + new URLSearchParams({ room, q }))).json(); }
+  catch { data = { error: 'Search failed. Check your connection.' }; }
+  if (mine !== searching || room !== roomId) return;
+  if (data.error || !data.items.length) return message(data.error || 'No videos found.');
+  $('results').replaceChildren(...data.items.map(v => {
+    const b = el('button', ''), img = document.createElement('img');
+    b.type = 'button';
+    img.src = v.thumb || '';
+    img.alt = '';
+    b.append(img, el('span', plain(v.title)), el('span', plain(v.channel), 'muted'));
+    b.onclick = () => play(v.id);
+    return b;
+  }));
 };
 $('ytclose').onclick = () => { out({ type: 'yt', video: null }); setVideo(null); };
 
