@@ -31,6 +31,7 @@ button:disabled{opacity:.5}
 #results button{display:flex;flex-direction:column;gap:6px;text-align:left;padding:8px;overflow-wrap:anywhere}
 #results img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
 #people{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));margin-bottom:12px}
+button.tile{color:#fff;font:inherit}.tile small{display:block;color:var(--accent);margin-top:4px}.tile.watching{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .tile{background:linear-gradient(150deg,#12332c,#14191c);border:1px solid var(--line);border-radius:16px;padding:14px 8px;text-align:center;overflow-wrap:anywhere}
 .tile i{display:flex;width:48px;height:48px;margin:0 auto 8px;border-radius:50%;align-items:center;justify-content:center;background:var(--accent);color:#052019;font:700 20px system-ui}
 .controls{justify-content:center}
@@ -72,6 +73,7 @@ aside{background:var(--panel);border:1px solid var(--line);border-radius:18px;pa
     <div id="ytbox" hidden><div id="ytplayer"></div></div>
     <div id="stage"><span id="idle" class="muted">No one is sharing a screen</span>
       <video id="video" autoplay playsinline muted hidden></video><canvas id="screen" hidden></canvas></div>
+    <div id="hint" class="muted" hidden>Tap a profile marked ▶ to watch.</div>
     <div id="people"></div>
     <div class="row controls">
       <button id="mic">Mic off</button><button id="share">Share screen</button>
@@ -177,6 +179,7 @@ function leave(message) {
   for (const s of [mic, screenStream]) if (s) s.getTracks().forEach(t => t.stop());
   mic = screenStream = null;
   live = false;
+  watching = null;
   setVideo(null);
   $('results').hidden = true;
   $('log').replaceChildren();
@@ -212,6 +215,8 @@ function peer(id, name) {
     if (e.track.kind === 'audio') {
       const a = new Audio();
       a.srcObject = new MediaStream([e.track]);
+      a.screen = !!e.streams[0]?.getVideoTracks().length;
+      a.muted = a.screen && watching !== id;
       a.play().catch(() => { $('note').textContent = 'Tap "Enable sound" to hear others.'; });
       p.audios.push(a);
     } else { p.video = new MediaStream([e.track]); showStage(); }
@@ -245,23 +250,55 @@ function drop(id) {
   peers.delete(id);
 }
 
+// Whose video or screen I am watching: a user id, 'phone', 'video', or null.
+let watching = null;
+const videoOwner = () => !yt ? null : yt.by === myId || peers.has(yt.by) ? yt.by : 'video';
+const hasShow = id => id === videoOwner() || (id === 'phone' && live) ||
+  (id === myId ? !!screenStream : !!peers.get(id)?.sharing);
+
 function people() {
-  $('people').replaceChildren(...['You', ...[...peers.values()].map(p => p.name)].map(n => {
-    const tile = el('div', '', 'tile');
-    tile.append(el('i', [...n][0].toUpperCase()), el('span', n));
+  const all = [[myId, 'You'], ...[...peers].map(([id, p]) => [id, p.name])];
+  if (live) all.push(['phone', 'Phone screen']);
+  if (videoOwner() === 'video') all.push(['video', 'YouTube']);
+  $('people').replaceChildren(...all.map(([id, name]) => {
+    const show = hasShow(id);
+    const tile = el('button', '', 'tile' + (id === watching ? ' watching' : ''));
+    tile.type = 'button';
+    tile.append(el('i', [...name][0].toUpperCase()), el('span', name));
+    if (show) tile.append(el('small', id === watching ? 'Watching' : '▶ Watch'));
+    tile.onclick = () => { if (show) watch(id); else watch(null); };
     return tile;
   }));
 }
 
+function watch(id) {
+  if (id === watching) return;
+  watching = id;
+  showStage();
+  syncPlayer();
+}
+
+// A tap anywhere except the screen, the profiles or Full screen stops watching.
+document.addEventListener('click', e => {
+  if (watching && !e.target.closest('#ytbox, #stage, #people, #full')) watch(null);
+}, true);
+
 function showStage() {
-  const sharer = [...peers.values()].find(p => p.sharing && p.video);
-  const stream = sharer ? sharer.video : screenStream;
-  $('screen').hidden = !live;
-  $('video').hidden = live || !stream;
+  if (watching && !hasShow(watching)) watching = null;
+  const sharer = peers.get(watching);
+  const stream = watching && watching === myId ? screenStream : sharer?.sharing ? sharer.video : null;
+  const phone = watching === 'phone' && live;
+  $('screen').hidden = !phone;
+  $('video').hidden = !stream;
   if ($('video').srcObject !== stream) $('video').srcObject = stream || null;
   if (stream) $('video').play().catch(() => {});
-  $('idle').hidden = live || !!stream;
-  $('stage').hidden = !!yt && !live && !stream;
+  $('idle').hidden = true;
+  $('stage').hidden = !stream && !phone;
+  const showVideo = !!watching && watching === videoOwner();
+  $('ytbox').hidden = $('ytclose').hidden = !showVideo;
+  for (const [id, p] of peers) for (const a of p.audios) if (a.screen) a.muted = id !== watching;
+  $('hint').hidden = !!watching || !(live || yt || screenStream || [...peers.values()].some(p => p.sharing));
+  people();
 }
 
 function say(name, text) {
@@ -295,6 +332,7 @@ async function onMessage(e) {
 
 async function media(data) { // frames and sound from the Android app
   const kind = new Uint8Array(data, 0, 1)[0], body = data.slice(1);
+  if (watching !== 'phone') return;
   if (kind === 1 && !busy) {
     busy = true;
     try {
@@ -365,7 +403,9 @@ $('share').onclick = async () => {
   $('share').textContent = 'Stop sharing';
   $('share').className = 'on';
   out({ type: 'state', sharing: true });
+  watching = myId;
   showStage();
+  syncPlayer();
 };
 
 // YouTube watch-together: anyone can play, pause or skip for the whole group.
@@ -374,12 +414,18 @@ const expected = () => yt.time + (yt.playing ? (Date.now() - yt.since) / 1000 : 
 
 function setVideo(state) {
   yt = state ? { ...state, since: Date.now() } : null;
-  $('ytbox').hidden = $('ytclose').hidden = !yt;
   showStage();
-  if (!yt) { if (ready) player.stopVideo(); loaded = ''; return; }
+  syncPlayer();
+}
+
+function syncPlayer() {
+  if (!yt || watching !== videoOwner()) {
+    if (ready && loaded) { player.stopVideo(); loaded = ''; }
+    return;
+  }
   if (window.YT && window.YT.Player) return player ? apply() : createPlayer();
   if (!document.getElementById('ytapi')) {
-    window.onYouTubeIframeAPIReady = () => { if (yt && !player) createPlayer(); };
+    window.onYouTubeIframeAPIReady = () => { if (!player) syncPlayer(); };
     const tag = document.createElement('script');
     tag.id = 'ytapi';
     tag.src = 'https://www.youtube.com/iframe_api';
@@ -392,7 +438,7 @@ function createPlayer() {
   player = new YT.Player('ytplayer', {
     playerVars: { playsinline: 1, rel: 0 },
     events: {
-      onReady: () => { ready = true; if (yt) apply(); },
+      onReady: () => { ready = true; syncPlayer(); },
       onStateChange: onPlayer,
       onError: () => { $('note').textContent = 'This video cannot be played here. Try another one.'; }
     }
@@ -414,7 +460,7 @@ function apply() {
 }
 
 function onPlayer(e) {
-  if (!yt || (e.data !== 1 && e.data !== 2)) return; // 1 playing, 2 paused
+  if (!yt || watching !== videoOwner() || (e.data !== 1 && e.data !== 2)) return; // 1 playing, 2 paused
   const playing = e.data === 1;
   if (catchUp && playing) { // first start, possibly after a tap: jump to the group's position
     catchUp = false;
@@ -422,7 +468,7 @@ function onPlayer(e) {
     return;
   }
   if (Date.now() < quietUntil) return;
-  yt = { video: yt.video, playing, time: player.getCurrentTime(), since: Date.now() };
+  yt = { video: yt.video, by: yt.by, playing, time: player.getCurrentTime(), since: Date.now() };
   out({ type: 'yt', video: yt.video, playing, time: yt.time });
 }
 
@@ -431,7 +477,9 @@ function play(id) {
   $('results').hidden = true;
   $('ytlink').value = '';
   out({ type: 'yt', video: id, playing: true, time: 0 });
-  setVideo({ video: id, playing: true, time: 0 });
+  const by = yt?.video === id ? yt.by : myId;
+  watching = by === myId || peers.has(by) ? by : 'video';
+  setVideo({ video: id, by, playing: true, time: 0 });
 }
 const plain = text => new DOMParser().parseFromString(text, 'text/html').documentElement.textContent;
 const message = text => { $('results').replaceChildren(el('div', text, 'muted')); $('results').hidden = false; };
