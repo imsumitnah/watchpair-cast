@@ -43,9 +43,23 @@ aside{background:var(--panel);border:1px solid var(--line);border-radius:18px;pa
 #log b{display:block;color:var(--accent)}
 #chat{margin:0;flex-wrap:nowrap}#chat input{min-width:0}
 @media(max-width:760px){body{padding:8px}main{padding:12px}#room{grid-template-columns:minmax(0,1fr)}#log{flex:none;height:220px}#stage{height:220px}}
+h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(--line);border-radius:18px;width:min(380px,92vw);overflow-wrap:anywhere}dialog::backdrop{background:#000a}.paybtn{display:block;text-align:center;background:var(--accent);color:#052019;font-weight:600;padding:12px;border-radius:12px;text-decoration:none}
+.plan{display:block;width:100%;margin-bottom:8px;text-align:left}
 </style></head><body>
 <main>
-<h1>Watchpair</h1>
+<div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button">♥ Support / VIP</button></div>
+<dialog id="pay">
+  <h3>Choose your VIP</h3>
+  <div id="plans"></div>
+  <div id="payBody" hidden>
+    <p><a id="upiLink" class="paybtn"></a></p>
+    <p class="muted">Or pay to <b id="upiId"></b> <button type="button" id="upiCopy">Copy</button></p>
+    <p class="muted" id="after"></p>
+  </div>
+  <div class="row" id="codeRow" hidden><input id="vipCode" class="grow" placeholder="Enter your VIP code"><button type="button" id="redeem">Activate</button></div>
+  <p id="vipMsg" class="muted"></p>
+  <button type="button" id="payClose">Close</button>
+</dialog>
 <div class="row"><input id="name" class="grow" maxlength="24" placeholder="Your name"></div>
 <div id="note" class="muted"></div>
 
@@ -164,7 +178,7 @@ async function enter(id) {
   $('room').hidden = false;
   history.replaceState(null, '', '?room=' + id);
 
-  ws = new WebSocket(wsBase + 'role=user&room=' + encodeURIComponent(id) + '&name=' + encodeURIComponent($('name').value));
+  ws = new WebSocket(wsBase + 'role=user&room=' + encodeURIComponent(id) + '&name=' + encodeURIComponent($('name').value) + '&vip=' + encodeURIComponent(stored('vip')) + '&plan=' + encodeURIComponent(stored('plan')));
   ws.binaryType = 'arraybuffer';
   ws.onmessage = onMessage;
   ws.onclose = e => leave(e.reason || 'Disconnected. Join again.');
@@ -264,7 +278,7 @@ function people() {
     const show = hasShow(id);
     const tile = el('button', '', 'tile' + (id === watching ? ' watching' : ''));
     tile.type = 'button';
-    tile.append(el('i', [...name][0].toUpperCase()), el('span', name));
+    tile.append(el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), el('span', name));
     if (show) tile.append(el('small', id === watching ? 'Watching' : '▶ Watch'));
     tile.onclick = () => { if (show) watch(id); else watch(null); };
     return tile;
@@ -523,4 +537,54 @@ if (invited) {
   b.onclick = () => { b.remove(); enter(invited); };
   $('note').replaceChildren(b);
 }
+
+// Support and VIP
+function stored(key) { try { return localStorage.getItem(key) || ''; } catch { return ''; } }
+async function checkVip(code) {
+  return (await (await fetch('/vip/check', { method: 'POST', body: JSON.stringify({ code }) })).json()).until;
+}
+const vipText = until => 'VIP is active until ' + new Date(until).toLocaleDateString() + '.';
+
+const rejoin = () => roomId ? ' Rejoin the group to show your stars.' : '';
+$('support').onclick = async () => {
+  $('pay').showModal();
+  $('payBody').hidden = true;
+  $('vipMsg').textContent = '';
+  try {
+    const i = await (await fetch('/vip/info')).json();
+    $('codeRow').hidden = i.free;
+    $('plans').replaceChildren(...i.plans.map((plan, n) => {
+      const b = el('button', '★'.repeat(n + 1) + ' ' + plan.name + (i.free ? '' : ' · ₹' + plan.price), 'plan');
+      b.type = 'button';
+      b.onclick = () => {
+        for (const x of $('plans').children) x.classList.toggle('on', x === b);
+        if (i.free) {
+          try { localStorage.setItem('plan', n + 1); } catch {}
+          $('vipMsg').textContent = plan.name + ' is active.' + rejoin();
+          return;
+        }
+        $('payBody').hidden = false;
+        $('upiId').textContent = i.upi;
+        $('upiLink').textContent = 'Pay ₹' + plan.price + ' with a UPI app';
+        $('upiLink').href = 'upi://pay?' + new URLSearchParams({ pa: i.upi, pn: i.name, am: plan.price, cu: 'INR', tn: 'Watchpair ' + plan.name }).toString().replace(/\+/g, '%20');
+        $('after').textContent = 'After paying, send the transaction ID (UTR) and plan name to ' + (i.contact || 'the site owner') + ' to get your code. Plans last ' + i.days + ' days.';
+      };
+      return b;
+    }));
+    if (i.free) $('plans').children[stored('plan') - 1]?.classList.add('on');
+    else if (stored('vip')) { const until = await checkVip(stored('vip')); $('vipMsg').textContent = until ? vipText(until) : 'Your VIP code has expired.'; }
+  } catch { $('vipMsg').textContent = 'Could not load. Try again.'; }
+};
+$('payClose').onclick = () => $('pay').close();
+$('upiCopy').onclick = () => navigator.clipboard.writeText($('upiId').textContent);
+$('redeem').onclick = async () => {
+  const code = $('vipCode').value.trim();
+  try {
+    const until = await checkVip(code);
+    if (!until) { $('vipMsg').textContent = 'That code is not valid or has expired.'; return; }
+    localStorage.setItem('vip', code);
+    $('vipCode').value = '';
+    $('vipMsg').textContent = vipText(until) + rejoin();
+  } catch { $('vipMsg').textContent = 'Could not activate. Try again.'; }
+};
 </script></body></html>
