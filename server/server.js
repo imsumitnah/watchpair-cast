@@ -34,7 +34,46 @@ const expire = room => {
   }, 60000);
 };
 
+// YouTube search. The key stays on the server (Render > Environment > YOUTUBE_API_KEY).
+const cache = new Map(), lastSearch = new Map();
+async function search(url, res) {
+  const reply = (status, body) => {
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+  const room = url.searchParams.get('room'), q = clean(url.searchParams.get('q'), 100).toLowerCase();
+  if (!rooms.has(room) || !q) return reply(400, { error: 'Join a group, then search.' });
+  const key = process.env.YOUTUBE_API_KEY;
+  if (!key) return reply(503, { error: 'Search is not set up yet: add YOUTUBE_API_KEY in Render.' });
+  const hit = cache.get(q);
+  if (hit && Date.now() - hit.at < 6 * 3600000) return reply(200, { items: hit.items });
+  if (Date.now() - (lastSearch.get(room) || 0) < 3000) return reply(429, { error: 'Wait a few seconds, then search again.' });
+  lastSearch.set(room, Date.now());
+  try {
+    const r = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({
+      part: 'snippet', type: 'video', videoEmbeddable: 'true', safeSearch: 'moderate', maxResults: '10', q, key }),
+      { signal: AbortSignal.timeout(10000) });
+    const data = await r.json();
+    if (!r.ok) {
+      const reason = data.error?.errors?.[0]?.reason || String(r.status);
+      console.error('YouTube search failed:', reason);
+      return reply(502, { error: /quota|rateLimit/i.test(reason)
+        ? "Today's search limit is used up. You can still paste a link."
+        : 'YouTube search failed. Check the API key.' });
+    }
+    const items = (data.items || []).map(i => ({ id: i.id.videoId, title: i.snippet.title,
+      channel: i.snippet.channelTitle, thumb: i.snippet.thumbnails?.medium?.url }));
+    if (cache.size >= 200) cache.delete(cache.keys().next().value);
+    cache.set(q, { at: Date.now(), items });
+    reply(200, { items });
+  } catch {
+    reply(502, { error: 'YouTube did not answer. Try again.' });
+  }
+}
+
 const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/search') return search(url, res);
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
   res.end(page);
 });
