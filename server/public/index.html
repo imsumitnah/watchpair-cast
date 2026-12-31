@@ -25,6 +25,8 @@ button:disabled{opacity:.5}
 #roomName{font-size:18px;overflow-wrap:anywhere}
 #stage{background:#050708;border:1px solid var(--line);border-radius:18px;height:min(52vh,520px);min-height:190px;display:flex;align-items:center;justify-content:center;margin-bottom:12px;overflow:hidden}
 #stage video,#stage canvas{max-width:100%;max-height:100%}
+#ytbox{aspect-ratio:16/9;max-height:60vh;width:100%;background:#000;border-radius:18px;overflow:hidden;margin-bottom:12px}
+#ytbox iframe{width:100%;height:100%;border:0}
 #people{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));margin-bottom:12px}
 .tile{background:linear-gradient(150deg,#12332c,#14191c);border:1px solid var(--line);border-radius:16px;padding:14px 8px;text-align:center;overflow-wrap:anywhere}
 .tile i{display:flex;width:48px;height:48px;margin:0 auto 8px;border-radius:50%;align-items:center;justify-content:center;background:var(--accent);color:#052019;font:700 20px system-ui}
@@ -61,11 +63,14 @@ aside{background:var(--panel);border:1px solid var(--line);border-radius:18px;pa
 <section id="room" hidden>
   <div>
     <div class="row"><b id="roomName" class="grow"></b><button id="invite">Invite</button></div>
+    <form class="row" id="ytform"><input id="ytlink" class="grow" placeholder="Paste a YouTube link">
+      <button>Play YouTube</button><button type="button" id="ytclose" hidden>Close video</button></form>
+    <div id="ytbox" hidden><div id="ytplayer"></div></div>
     <div id="stage"><span id="idle" class="muted">No one is sharing a screen</span>
       <video id="video" autoplay playsinline muted hidden></video><canvas id="screen" hidden></canvas></div>
     <div id="people"></div>
     <div class="row controls">
-      <button id="mic">Mic</button><button id="share">Share screen</button>
+      <button id="mic">Mic off</button><button id="share">Share screen</button>
       <button id="sound">Enable sound</button><button id="full">Full screen</button><button id="leave">Leave</button>
     </div>
     <div class="muted">Phone code for Watchpair Cast: <span id="code"></span> <button id="copy">Copy</button></div>
@@ -147,10 +152,8 @@ async function enter(id) {
   roomId = id;
   unlockSound();
   $('note').textContent = '';
-  try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-  catch { mic = null; $('note').textContent = 'Microphone is off. You can still listen and chat.'; }
-  $('mic').textContent = mic ? 'Mic on' : 'No mic';
-  $('mic').className = mic ? 'on' : '';
+  $('mic').textContent = 'Mic off';
+  $('mic').className = '';
   $('lobby').hidden = true;
   $('room').hidden = false;
   history.replaceState(null, '', '?room=' + id);
@@ -170,6 +173,7 @@ function leave(message) {
   for (const s of [mic, screenStream]) if (s) s.getTracks().forEach(t => t.stop());
   mic = screenStream = null;
   live = false;
+  setVideo(null);
   $('log').replaceChildren();
   $('share').textContent = 'Share screen';
   $('share').className = '';
@@ -252,6 +256,7 @@ function showStage() {
   if ($('video').srcObject !== stream) $('video').srcObject = stream || null;
   if (stream) $('video').play().catch(() => {});
   $('idle').hidden = live || !!stream;
+  $('stage').hidden = !!yt && !live && !stream;
 }
 
 function say(name, text) {
@@ -269,6 +274,7 @@ async function onMessage(e) {
     $('roomName').textContent = m.room;
     $('code').textContent = m.code.replace(/(\d{3})(?=\d)/g, '$1 ');
     for (const u of m.users) peer(u.id, u.name);
+    setVideo(m.yt);
     people(); showStage();
   } else if (m.type === 'join') {
     peer(m.id, m.name).name = m.name; people();
@@ -278,6 +284,7 @@ async function onMessage(e) {
   else if (m.type === 'signal') await signal(m.from, m.data);
   else if (m.type === 'state') { peer(m.id).sharing = m.sharing; showStage(); }
   else if (m.type === 'phone') { live = m.live; showStage(); }
+  else if (m.type === 'yt') setVideo(m.yt);
   else if (m.type === 'chat') say(m.name, m.text);
 }
 
@@ -306,12 +313,29 @@ async function media(data) { // frames and sound from the Android app
   }
 }
 
-$('mic').onclick = () => {
-  if (!mic) return;
-  const t = mic.getAudioTracks()[0];
-  t.enabled = !t.enabled;
-  $('mic').textContent = t.enabled ? 'Mic on' : 'Mic off';
-  $('mic').className = t.enabled ? 'on' : '';
+let asking = false;
+$('mic').onclick = async () => {
+  if (mic) {
+    const t = mic.getAudioTracks()[0];
+    t.enabled = !t.enabled;
+  } else {
+    if (asking) return;
+    asking = true;
+    const room = roomId;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      if (roomId !== room) return stream.getTracks().forEach(t => t.stop());
+      mic = stream;
+      for (const p of peers.values()) mic.getTracks().forEach(t => p.pc.addTrack(t, mic));
+      $('note').textContent = '';
+    } catch {
+      $('note').textContent = 'Microphone is blocked. Allow it in your browser\'s site settings, then tap Mic again.';
+      return;
+    } finally { asking = false; }
+  }
+  const on = mic.getAudioTracks()[0].enabled;
+  $('mic').textContent = on ? 'Mic on' : 'Mic off';
+  $('mic').className = on ? 'on' : '';
 };
 
 function stopShare() {
@@ -338,6 +362,75 @@ $('share').onclick = async () => {
   out({ type: 'state', sharing: true });
   showStage();
 };
+
+// YouTube watch-together: anyone can play, pause or skip for the whole group.
+let yt = null, player = null, ready = false, loaded = '', quietUntil = 0, catchUp = false;
+const expected = () => yt.time + (yt.playing ? (Date.now() - yt.since) / 1000 : 0);
+
+function setVideo(state) {
+  yt = state ? { ...state, since: Date.now() } : null;
+  $('ytbox').hidden = $('ytclose').hidden = !yt;
+  showStage();
+  if (!yt) { if (ready) player.stopVideo(); loaded = ''; return; }
+  if (window.YT && window.YT.Player) return player ? apply() : createPlayer();
+  if (!document.getElementById('ytapi')) {
+    window.onYouTubeIframeAPIReady = () => { if (yt && !player) createPlayer(); };
+    const tag = document.createElement('script');
+    tag.id = 'ytapi';
+    tag.src = 'https://www.youtube.com/iframe_api';
+    tag.onerror = () => { tag.remove(); $('note').textContent = 'YouTube could not load. Check your connection.'; };
+    document.head.append(tag);
+  }
+}
+
+function createPlayer() {
+  player = new YT.Player('ytplayer', {
+    playerVars: { playsinline: 1, rel: 0 },
+    events: {
+      onReady: () => { ready = true; if (yt) apply(); },
+      onStateChange: onPlayer,
+      onError: () => { $('note').textContent = 'This video cannot be played here. Try another one.'; }
+    }
+  });
+}
+
+function apply() {
+  if (!ready) return;
+  quietUntil = Date.now() + 1500; // do not send our own changes back
+  catchUp = yt.playing;
+  const at = expected();
+  if (loaded !== yt.video) {
+    loaded = yt.video;
+    player[yt.playing ? 'loadVideoById' : 'cueVideoById']({ videoId: yt.video, startSeconds: at });
+  } else {
+    player.seekTo(at, true);
+    player[yt.playing ? 'playVideo' : 'pauseVideo']();
+  }
+}
+
+function onPlayer(e) {
+  if (!yt || (e.data !== 1 && e.data !== 2)) return; // 1 playing, 2 paused
+  const playing = e.data === 1;
+  if (catchUp && playing) { // first start, possibly after a tap: jump to the group's position
+    catchUp = false;
+    if (Math.abs(player.getCurrentTime() - expected()) > 2) { quietUntil = Date.now() + 1500; player.seekTo(expected(), true); }
+    return;
+  }
+  if (Date.now() < quietUntil) return;
+  yt = { video: yt.video, playing, time: player.getCurrentTime(), since: Date.now() };
+  out({ type: 'yt', video: yt.video, playing, time: yt.time });
+}
+
+$('ytform').onsubmit = e => {
+  e.preventDefault();
+  const found = $('ytlink').value.match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|live|embed)\/)([\w-]{11})/);
+  if (!found) { $('note').textContent = 'That is not a YouTube video link.'; return; }
+  $('note').textContent = '';
+  $('ytlink').value = '';
+  out({ type: 'yt', video: found[1], playing: true, time: 0 });
+  setVideo({ video: found[1], playing: true, time: 0 });
+};
+$('ytclose').onclick = () => { out({ type: 'yt', video: null }); setVideo(null); };
 
 $('chat').onsubmit = e => { e.preventDefault(); out({ type: 'chat', text: $('text').value }); $('text').value = ''; };
 $('copy').onclick = () => navigator.clipboard.writeText($('code').textContent.replace(/\s/g, ''));
