@@ -10,6 +10,10 @@ let ice = [{ urls: 'stun:stun.l.google.com:19302' }];
 try { if (process.env.ICE_SERVERS) ice = JSON.parse(process.env.ICE_SERVERS); }
 catch { console.error('ICE_SERVERS is not valid JSON'); }
 
+// Where the group's video is now.
+const video = v => v && { video: v.video, playing: v.playing,
+  time: v.time + (v.playing ? (Date.now() - v.at) / 1000 : 0) };
+
 const rooms = new Map(); // id -> { id, name, category, max, code, users: Map, phone, timer }
 const lobby = new Set();
 
@@ -63,7 +67,7 @@ wss.on('connection', (ws, req) => {
     if (room.users.size >= room.max) return ws.close(4005, 'This group is full.');
     const id = randomUUID();
     const user = { ws, name: clean(q.get('name'), 24) || 'Guest' };
-    send(ws, { type: 'welcome', id, ice, code: room.code, room: room.name, live: !!room.phone,
+    send(ws, { type: 'welcome', id, ice, code: room.code, room: room.name, live: !!room.phone, yt: video(room.yt),
       users: [...room.users].map(([i, u]) => ({ id: i, name: u.name })) });
     room.users.set(id, user);
     clearTimeout(room.timer);
@@ -76,6 +80,10 @@ wss.on('connection', (ws, req) => {
         if (to) send(to.ws, { type: 'signal', from: id, data: m.data });
       } else if (m.type === 'chat' && clean(m.text, 500)) {
         toRoom(room, { type: 'chat', name: user.name, text: clean(m.text, 500) });
+      } else if (m.type === 'yt') {
+        if (m.video && !/^[\w-]{11}$/.test(m.video)) return;
+        room.yt = m.video ? { video: m.video, playing: !!m.playing, time: Math.max(0, +m.time || 0), at: Date.now() } : null;
+        toRoom(room, { type: 'yt', yt: video(room.yt) }, ws);
       } else if (m.type === 'state') {
         toRoom(room, { type: 'state', id, sharing: !!m.sharing }, ws);
       }
