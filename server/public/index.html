@@ -45,6 +45,7 @@ aside{background:var(--panel);border:1px solid var(--line);border-radius:18px;pa
 @media(max-width:760px){body{padding:8px}main{padding:12px}#room{grid-template-columns:minmax(0,1fr)}#log{flex:none;height:220px}#stage{height:220px}}
 h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(--line);border-radius:18px;width:min(380px,92vw);overflow-wrap:anywhere}dialog::backdrop{background:#000a}.paybtn{display:block;text-align:center;background:var(--accent);color:#052019;font-weight:600;padding:12px;border-radius:12px;text-decoration:none}
 .plan{display:block;width:100%;margin-bottom:8px;text-align:left}
+.pic{width:40px;height:40px;border-radius:50%}.tile img{display:block;width:48px;height:48px;border-radius:50%;margin:0 auto 8px}#log img{width:22px;height:22px;border-radius:50%;float:left;margin-right:6px}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button">♥ Support / VIP</button></div>
@@ -60,6 +61,7 @@ h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(
   <p id="vipMsg" class="muted"></p>
   <button type="button" id="payClose">Close</button>
 </dialog>
+<div class="row"><div id="google"></div><img id="myPic" class="pic" alt="" referrerpolicy="no-referrer" hidden><button type="button" id="logout" hidden>Sign out</button></div>
 <div class="row"><input id="name" class="grow" maxlength="24" placeholder="Your name"></div>
 <div id="note" class="muted"></div>
 
@@ -176,7 +178,7 @@ async function enter(id) {
   $('mic').textContent = 'Mic off';
   $('mic').className = '';
 
-  ws = new WebSocket(wsBase + 'role=user&room=' + encodeURIComponent(id) + '&name=' + encodeURIComponent($('name').value) + '&vip=' + encodeURIComponent(stored('vip')) + '&plan=' + encodeURIComponent(stored('plan')));
+  ws = new WebSocket(wsBase + 'role=user&room=' + encodeURIComponent(id) + '&name=' + encodeURIComponent($('name').value) + '&session=' + encodeURIComponent(stored('session')) + '&vip=' + encodeURIComponent(stored('vip')) + '&plan=' + encodeURIComponent(stored('plan')));
   ws.binaryType = 'arraybuffer';
   ws.onmessage = onMessage;
   ws.onclose = e => leave(e.reason || 'Disconnected. Join again.');
@@ -302,7 +304,8 @@ function people() {
     const show = hasShow(id);
     const tile = el('button', '', 'tile' + (id === watching ? ' watching' : ''));
     tile.type = 'button';
-    tile.append(el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), el('span', (id === owner ? '👑 ' : co.includes(id) ? '🛡️ ' : '') + name));
+    const picture = id === myId ? me?.picture : peers.get(id)?.picture;
+    tile.append(picture ? photo(picture) : el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), el('span', (id === owner ? '👑 ' : co.includes(id) ? '🛡️ ' : '') + name));
     if (show) tile.append(el('small', id === watching ? 'Watching' : '▶ Watch'));
     tile.onclick = () => { if (show) watch(id); else watch(null); };
     return tile;
@@ -339,8 +342,9 @@ function showStage() {
   people();
 }
 
-function say(name, text) {
+function say(name, text, picture) {
   const line = document.createElement('div');
+  if (picture) line.append(photo(picture));
   line.append(el('b', name + ': '), document.createTextNode(text));
   $('log').append(line);
   $('log').scrollTop = $('log').scrollHeight;
@@ -367,11 +371,11 @@ async function onMessage(e) {
     myId = m.id; ice = m.ice; live = m.live;
     $('roomName').textContent = m.room;
     $('code').textContent = m.code.replace(/(\d{3})(?=\d)/g, '$1 ');
-    for (const u of m.users) peer(u.id, u.name);
+    for (const u of m.users) peer(u.id, u.name).picture = u.picture;
     setVideo(m.yt);
     people(); showStage();
   } else if (m.type === 'join') {
-    peer(m.id, m.name).name = m.name; people();
+    Object.assign(peer(m.id, m.name), { name: m.name, picture: m.picture }); people();
     if (screenStream) out({ type: 'state', sharing: true });
     say('Watchpair', m.name + ' joined');
   } else if (m.type === 'leave') { drop(m.id); people(); showStage(); }
@@ -379,7 +383,7 @@ async function onMessage(e) {
   else if (m.type === 'state') { peer(m.id).sharing = m.sharing; showStage(); }
   else if (m.type === 'phone') { live = m.live; showStage(); }
   else if (m.type === 'yt') setVideo(m.yt);
-  else if (m.type === 'chat') say(m.name, m.text);
+  else if (m.type === 'chat') say(m.name, m.text, m.picture);
 }
 
 async function media(data) { // frames and sound from the Android app
@@ -575,6 +579,55 @@ if (invited) {
   b.onclick = () => { b.remove(); enter(invited); };
   $('note').replaceChildren(b);
 }
+
+// Sign in with Google
+let me = null;
+function photo(src) {
+  const img = document.createElement('img');
+  img.referrerPolicy = 'no-referrer';
+  img.alt = '';
+  img.src = src;
+  return img;
+}
+function showLogin() {
+  $('google').hidden = !!me;
+  $('logout').hidden = !me;
+  $('myPic').hidden = !me?.picture;
+  if (me?.picture) $('myPic').src = me.picture;
+  $('name').disabled = !!me;
+  $('name').value = me ? me.name : localStorage.getItem('name') || '';
+}
+try {
+  const token = stored('session');
+  const s = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+  if (s.e > Date.now()) me = { name: s.n, picture: s.p };
+} catch {}
+showLogin();
+$('logout').onclick = () => {
+  localStorage.removeItem('session');
+  me = null;
+  window.google?.accounts.id.disableAutoSelect();
+  showLogin();
+};
+fetch('/auth/config').then(r => r.json()).then(({ clientId }) => {
+  if (!clientId) return;
+  const tag = document.createElement('script');
+  tag.src = 'https://accounts.google.com/gsi/client';
+  tag.onload = () => {
+    google.accounts.id.initialize({ client_id: clientId, callback: async ({ credential }) => {
+      try {
+        const r = await (await fetch('/auth/google', { method: 'POST', body: JSON.stringify({ credential }) })).json();
+        if (!r.token) throw new Error(r.error);
+        localStorage.setItem('session', r.token);
+        me = { name: r.name, picture: r.picture };
+        showLogin();
+        $('note').textContent = roomId ? 'Rejoin the group to show your Google profile.' : '';
+      } catch { $('note').textContent = 'Google sign-in failed. Try again.'; }
+    } });
+    google.accounts.id.renderButton($('google'), { theme: 'filled_black', shape: 'pill' });
+  };
+  document.head.append(tag);
+}).catch(() => {});
 
 // Support and VIP
 function stored(key) { try { return localStorage.getItem(key) || ''; } catch { return ''; } }
