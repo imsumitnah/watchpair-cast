@@ -137,7 +137,7 @@ function ownerChanged(room) {
 function admit(room, id, user) {
   room.pending.delete(id);
   if (room.users.size >= room.max) return user.ws.close(4005, 'This group is full.');
-  const others = [...room.users].map(([i, u]) => ({ id: i, name: u.name }));
+  const others = [...room.users].map(([i, u]) => ({ id: i, name: u.name, picture: u.picture }));
   // 3 stars take over, unless the owner already has 3 stars: then they are co-owner
   const takeOver = !room.owner || (user.level === 3 && room.users.get(room.owner).level < 3);
   room.users.set(id, user);
@@ -145,15 +145,55 @@ function admit(room, id, user) {
   send(user.ws, { type: 'welcome', id, ice, code: room.code, room: room.name, live: !!room.phone,
     yt: video(room.yt), users: others, owner: room.owner, co: coOwners(room), locked: room.locked });
   clearTimeout(room.timer);
-  toRoom(room, { type: 'join', id, name: user.name }, user.ws);
+  toRoom(room, { type: 'join', id, name: user.name, picture: user.picture }, user.ws);
   if (takeOver || user.level === 3) ownerChanged(room);
   tellOwner(room, { type: 'cancel', id });
   updateLobby();
 }
 
+// Google sign-in. Google checks the token; we then issue our own signed session.
+const sessionKey = process.env.SESSION_SECRET || process.env.VIP_SECRET || randomBytes(32).toString('hex');
+const signSession = body => createHmac('sha256', sessionKey).update('session:' + body).digest('base64url');
+function session(token) {
+  const [body, mac] = String(token || '').split('.');
+  if (!mac || !same(mac, signSession(body))) return null;
+  const s = JSON.parse(Buffer.from(body, 'base64url').toString());
+  return s.e > Date.now() ? s : null;
+}
+
+function auth(req, url, res) {
+  const reply = (status, data) => {
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(data));
+  };
+  const clientId = process.env.GOOGLE_CLIENT_ID || '';
+  if (url.pathname === '/auth/config') return reply(200, { clientId });
+  if (url.pathname !== '/auth/google' || req.method !== 'POST' || !clientId) return reply(404, {});
+  let text = '';
+  req.on('data', d => { text += d; if (text.length > 5000) req.destroy(); });
+  req.on('end', async () => {
+    try {
+      const { credential } = JSON.parse(text);
+      const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential),
+        { signal: AbortSignal.timeout(10000) });
+      const t = await r.json();
+      if (!r.ok || t.aud !== clientId || !/^(https:\/\/)?accounts\.google\.com$/.test(t.iss) || t.exp * 1000 < Date.now()) {
+        return reply(401, { error: 'Google sign-in failed.' });
+      }
+      const name = clean(t.name, 24) || 'Google user';
+      const picture = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//.test(t.picture) ? t.picture : '';
+      const body = Buffer.from(JSON.stringify({ n: name, p: picture, e: Date.now() + 7 * 86400000 })).toString('base64url');
+      reply(200, { token: body + '.' + signSession(body), name, picture });
+    } catch {
+      reply(502, { error: 'Could not reach Google. Try again.' });
+    }
+  });
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/search') return search(url, res);
+  if (url.pathname.startsWith('/auth/')) return auth(req, url, res);
   if (url.pathname.startsWith('/vip/')) return vip(req, url, res);
   if (url.pathname === '/admin') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
@@ -191,9 +231,10 @@ wss.on('connection', (ws, req) => {
     if (room.users.size >= room.max) return ws.close(4005, 'This group is full.');
     const id = randomUUID();
     const level = codeTier(q.get('vip')) || (free() ? tier(q.get('plan')) : 0);
-    let name = clean(q.get('name')?.replace(/[★⭐👑🛡]/gu, ''), 24) || 'Guest';
+    const login = session(q.get('session'));
+    let name = clean((login?.n || q.get('name'))?.replace(/[★⭐👑🛡]/gu, ''), 24) || 'Guest';
     if (level) name = '★'.repeat(level) + ' ' + name;
-    const user = { ws, name, level };
+    const user = { ws, name, level, picture: login?.p || '' };
     ws.on('message', data => {
       const m = parse(data);
       if (!room.users.has(id)) return; // still waiting for the owner
@@ -211,7 +252,7 @@ wss.on('connection', (ws, req) => {
         const to = room.users.get(m.to);
         if (to) send(to.ws, { type: 'signal', from: id, data: m.data });
       } else if (m.type === 'chat' && clean(m.text, 500)) {
-        toRoom(room, { type: 'chat', name: user.name, text: clean(m.text, 500) });
+        toRoom(room, { type: 'chat', name: user.name, picture: user.picture, text: clean(m.text, 500) });
       } else if (m.type === 'yt') {
         if (m.video && !/^[\w-]{11}$/.test(m.video)) return;
         room.yt = m.video ? { video: m.video, by: room.yt?.video === m.video ? room.yt.by : id, playing: !!m.playing, time: Math.max(0, +m.time || 0), at: Date.now() } : null;
