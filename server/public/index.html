@@ -2,24 +2,43 @@
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Watchpair</title>
 <style>
+:root{--bg:#0d1113;--panel:#161b1e;--line:#263034;--accent:#19d3a2;--muted:#8b9a9f}
 *{box-sizing:border-box}
-body{margin:0;background:#141a1f;color:#fff;font:15px system-ui,sans-serif;padding:14px}
-h1{font-size:22px;margin:0 0 12px}
-input,select,button{font:inherit;border-radius:6px;border:1px solid #34414d;background:#1f272e;color:#fff;padding:9px 12px}
-button{cursor:pointer;border-color:#2f95ff;color:#2f95ff}
-button.on{background:#2f95ff;color:#fff}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
-.grow{flex:1;min-width:140px}
-#cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(var(--w,240px),1fr))}
-.card{background:#1f272e;border-radius:10px;padding:14px}
-.card b{display:block;margin-bottom:4px;overflow-wrap:anywhere}
-.muted{color:#93a1ad;font-size:13px;margin-bottom:8px;overflow-wrap:anywhere}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 0 0,#0d4a3b 0,transparent 70%),radial-gradient(900px 600px at 100% 100%,#0b4d52 0,transparent 70%),var(--bg);color:#fff;font:14px system-ui,sans-serif;padding:16px}
+main{max-width:1200px;margin:0 auto;background:#111517e6;border:1px solid var(--line);border-radius:22px;padding:18px}
+h1{font-size:20px;margin:0 0 14px;color:var(--accent)}
+input,select,button{font:inherit;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:#fff;padding:10px 14px}
+button{cursor:pointer}
+button:hover,input:focus{border-color:var(--accent);outline:none}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent)}
+button.on{background:var(--accent);border-color:var(--accent);color:#052019;font-weight:600}
+button:disabled{opacity:.5}
 [hidden]{display:none!important}
-#stage{background:#000;border-radius:10px;min-height:180px;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
-#stage video,#stage canvas{max-width:100%;max-height:65vh}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.grow{flex:1;min-width:140px}
+.muted{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+#note:not(:empty){margin-bottom:12px}
+#cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(var(--w,240px),100%),1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}
+.card button{border-color:var(--accent);color:var(--accent)}
+#room{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) 300px}
+#roomName{font-size:18px;overflow-wrap:anywhere}
+#stage{background:#050708;border:1px solid var(--line);border-radius:18px;height:min(52vh,520px);min-height:190px;display:flex;align-items:center;justify-content:center;margin-bottom:12px;overflow:hidden}
+#stage video,#stage canvas{max-width:100%;max-height:100%}
+#people{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));margin-bottom:12px}
+.tile{background:linear-gradient(150deg,#12332c,#14191c);border:1px solid var(--line);border-radius:16px;padding:14px 8px;text-align:center;overflow-wrap:anywhere}
+.tile i{display:flex;width:48px;height:48px;margin:0 auto 8px;border-radius:50%;align-items:center;justify-content:center;background:var(--accent);color:#052019;font:700 20px system-ui}
+.controls{justify-content:center}
+#leave{background:#ef4444;border-color:#ef4444}
 #code{color:#faad14;font-weight:700;letter-spacing:1px}
-#log{background:#1f272e;border-radius:10px;height:180px;overflow-y:auto;padding:10px;margin-bottom:8px;overflow-wrap:anywhere}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px}
+#log{flex:1;height:320px;overflow-y:auto;overflow-wrap:anywhere}
+#log div{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+#log b{display:block;color:var(--accent)}
+#chat{margin:0;flex-wrap:nowrap}#chat input{min-width:0}
+@media(max-width:760px){body{padding:8px}main{padding:12px}#room{grid-template-columns:minmax(0,1fr)}#log{flex:none;height:220px}#stage{height:220px}}
 </style></head><body>
+<main>
 <h1>Watchpair</h1>
 <div class="row"><input id="name" class="grow" maxlength="24" placeholder="Your name"></div>
 <div id="note" class="muted"></div>
@@ -40,19 +59,21 @@ button.on{background:#2f95ff;color:#fff}
 </section>
 
 <section id="room" hidden>
-  <div class="row"><b id="roomName" class="grow"></b><button id="leave">Leave</button></div>
-  <div id="stage"><span id="idle" class="muted">No one is sharing a screen</span>
-    <video id="video" autoplay playsinline muted hidden></video><canvas id="screen" hidden></canvas></div>
-  <div class="row">
-    <button id="mic">Mic</button><button id="share">Share screen</button>
-    <button id="invite">Copy invite link</button><button id="sound">Enable sound</button><button id="full">Full screen</button>
+  <div>
+    <div class="row"><b id="roomName" class="grow"></b><button id="invite">Invite</button></div>
+    <div id="stage"><span id="idle" class="muted">No one is sharing a screen</span>
+      <video id="video" autoplay playsinline muted hidden></video><canvas id="screen" hidden></canvas></div>
+    <div id="people"></div>
+    <div class="row controls">
+      <button id="mic">Mic</button><button id="share">Share screen</button>
+      <button id="sound">Enable sound</button><button id="full">Full screen</button><button id="leave">Leave</button>
+    </div>
+    <div class="muted">Phone code for Watchpair Cast: <span id="code"></span> <button id="copy">Copy</button></div>
   </div>
-  <div class="muted">Sharing from a phone? Open Watchpair Cast and enter <span id="code"></span>
-    <button id="copy">Copy</button></div>
-  <div class="muted" id="people"></div>
-  <div id="log"></div>
-  <form class="row" id="chat"><input id="text" class="grow" maxlength="500" placeholder="Message"><button>Send</button></form>
+  <aside><b>Chat</b><div id="log"></div>
+    <form class="row" id="chat"><input id="text" class="grow" maxlength="500" placeholder="Type a message"><button>Send</button></form></aside>
 </section>
+</main>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -216,7 +237,11 @@ function drop(id) {
 }
 
 function people() {
-  $('people').textContent = 'In this group: You' + [...peers.values()].map(p => ', ' + p.name).join('');
+  $('people').replaceChildren(...['You', ...[...peers.values()].map(p => p.name)].map(n => {
+    const tile = el('div', '', 'tile');
+    tile.append(el('i', [...n][0].toUpperCase()), el('span', n));
+    return tile;
+  }));
 }
 
 function showStage() {
@@ -301,10 +326,9 @@ function stopShare() {
 }
 $('share').onclick = async () => {
   if (screenStream) return stopShare();
-  if (!navigator.mediaDevices.getDisplayMedia) { $('note').textContent = 'This browser cannot share the screen. On a phone, use the Watchpair Cast app.'; return; }
   let stream;
   try { stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); }
-  catch { $('note').textContent = 'Screen sharing was not started. On a phone, use the Watchpair Cast app.'; return; }
+  catch { return; }
   if (!roomId) return stream.getTracks().forEach(t => t.stop());
   screenStream = stream;
   stream.getVideoTracks()[0].onended = stopShare;
@@ -320,6 +344,7 @@ $('copy').onclick = () => navigator.clipboard.writeText($('code').textContent.re
 $('invite').onclick = () => navigator.clipboard.writeText(location.href);
 $('full').onclick = () => { const s = $('stage'); if (s.requestFullscreen) s.requestFullscreen(); };
 
+if (!navigator.mediaDevices?.getDisplayMedia) $('share').hidden = true;
 openLobby();
 const invited = new URLSearchParams(location.search).get('room');
 if (invited) {
