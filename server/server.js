@@ -83,7 +83,7 @@ function vipUntil(code) {
 }
 
 // Three plans. Without a UPI_ID they are free; with one, they need a paid code.
-const plans = ['Premium', 'Ultra Premium', 'Ultra Pro Max Premium'];
+const plans = ['Bronze', 'Silver', 'Gold'];
 const prices = String(process.env.VIP_PRICES || '99,199,499').split(',').map(Number);
 const free = () => !process.env.UPI_ID;
 const tier = n => [1, 2, 3].includes(+n) ? +n : 0;
@@ -120,7 +120,7 @@ function vip(req, url, res) {
 const admin = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>VIP codes</title>
 <body style="font:16px system-ui;padding:16px"><h3>Make a VIP code</h3>
 <p>Check that the money arrived in your bank or UPI app first.</p>
-<form><input type="password" id="key" placeholder="VIP secret" required> <select id="tier"><option value="1">Premium</option><option value="2">Ultra Premium</option><option value="3">Ultra Pro Max Premium</option></select> <input id="days" type="number" value="30"> days
+<form><input type="password" id="key" placeholder="VIP secret" required> <select id="tier"><option value="1">Bronze</option><option value="2">Silver</option><option value="3">Gold</option></select> <input id="days" type="number" value="30"> days
 <button>Make code</button></form><p id="out" style="font:20px monospace;word-break:break-all"></p>
 <script>document.querySelector('form').onsubmit=async e=>{e.preventDefault();
 const r=await (await fetch('/vip/new',{method:'POST',body:JSON.stringify({key:key.value,days:days.value,tier:tier.value})})).json();
@@ -361,7 +361,7 @@ wss.on('connection', (ws, req) => {
 
     // 2 and 3 stars walk into a locked group; 1 star asks; others stay out.
     if (!room.locked || level >= 2) return admit(room, id, user);
-    if (level < 1) return ws.close(4007, 'This group is locked. Get Premium to ask to join.');
+    if (level < 1) return ws.close(4007, 'This group is locked. Get Bronze to ask to join.');
     if (room.pending.size >= 10) return ws.close(4008, 'Too many people are waiting. Try later.');
     room.pending.set(id, user);
     send(ws, { type: 'waiting' });
