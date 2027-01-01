@@ -192,11 +192,11 @@ $('size').onclick = () => {
 $('search').oninput = draw;
 
 const medals = ['Bronze', 'Silver', 'Gold'];
-function named(full) {
+function named(full, badge = true) {
   const verified = full.endsWith(' ✔');
   const [, stars, name] = (verified ? full.slice(0, -2) : full).match(/^(★{0,3}) ?(.*)$/s);
   const out = document.createElement('span');
-  if (stars) out.append(el('span', medals[stars.length - 1], 'badge t' + stars.length));
+  if (stars && badge) out.append(el('span', medals[stars.length - 1], 'badge t' + stars.length));
   out.append(name);
   if (verified) {
     const tick = el('span', '✔', 'tick');
@@ -238,7 +238,7 @@ function seat(u) {
     layer('spark').append(...Array.from({ length: 2 }, () => el('i', '✦')));
     box.append(ring);
   }
-  box.append(named(u.name));
+  box.append(named(u.name, false));
   return box;
 }
 const phoneIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11 11 0 003.6.6 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1 11 11 0 00.6 3.6 1 1 0 01-.25 1z"/></svg>';
@@ -502,7 +502,7 @@ function people() {
     const tile = el('button', '', 'tile' + (id === watching ? ' watching' : ''));
     tile.type = 'button';
     const picture = id === myId ? me?.picture : peers.get(id)?.picture;
-    tile.append(picture ? photo(picture.replace(/=s\d+(-c)?$/, '=s512-c')) : el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), named(name));
+    tile.append(picture ? photo(picture.replace(/=s\d+(-c)?$/, '=s512-c')) : el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), named(name, false));
     if (id === myId || peers.has(id)) tile.lastChild.append(el('em', id === owner ? 'Owner' : co.includes(id) ? 'Co-owner' : 'Guest', 'role'));
     if (show) tile.append(el('small', id === watching ? 'Watching' : '▶ Watch'));
     tile.onclick = () => { if (show) watch(id); else watch(null); };
@@ -838,11 +838,13 @@ function expired() {
   showLogin();
   $('note').textContent = 'Your Google sign-in expired. Sign in again to show your photo.';
 }
+let googleOn = false; // plans ask for sign-in only when Google login is set up
 if (me) fetch('/auth/check', { method: 'POST', body: stored('session') })
   .then(r => r.json()).then(r => { if (!r.ok) expired(); }).catch(() => {});
 
 fetch('/auth/config').then(r => r.json()).then(({ clientId }) => {
   if (!clientId) return;
+  googleOn = true;
   const tag = document.createElement('script');
   tag.src = 'https://accounts.google.com/gsi/client';
   tag.onload = () => {
@@ -880,6 +882,10 @@ $('support').onclick = async () => {
       const b = el('button', plan.name + (i.free ? '' : ' · ₹' + plan.price), 'plan t' + (n + 1));
       b.type = 'button';
       b.onclick = () => {
+        if (googleOn && !me) {
+          $('vipMsg').textContent = 'Close this, tap "Sign in with Google", then choose your plan so your photo shows.';
+          return;
+        }
         for (const x of $('plans').children) x.classList.toggle('on', x === b);
         if (i.free) {
           try { localStorage.setItem('plan', n + 1); } catch {}
