@@ -126,11 +126,76 @@ const admin = `<!doctype html><meta name="viewport" content="width=device-width,
 const r=await (await fetch('/vip/new',{method:'POST',body:JSON.stringify({key:key.value,days:days.value,tier:tier.value})})).json();
 out.textContent=r.code||r.error}</script>`;
 
-const coOwners = room => [...room.users].filter(([i, u]) => u.level === 3 && i !== room.owner).map(([i]) => i);
-const manages = (room, id) => room.owner === id || room.users.get(id)?.level === 3;
+const manages = (room, id) => { const u = room.users.get(id); return !!u && (room.owner === id || u.level === 3 || u.co); };
+const coOwners = room => [...room.users.keys()].filter(i => i !== room.owner && manages(room, i));
+const keys = u => [u.device, u.sub].filter(Boolean);
+const may = (room, id, what) => room.set[what] === 'all' || manages(room, id);
+// Nobody can act on the owner or a 3-star; co-owners cannot act on each other.
+const canModerate = (room, by, to) => by !== to && room.users.has(to) && to !== room.owner &&
+  room.users.get(to).level < 3 && manages(room, by) && (room.owner === by || !manages(room, to));
+const details = room => ({ owner: room.owner, co: coOwners(room), locked: room.locked, set: room.set,
+  muted: [...room.users].filter(([, u]) => u.muted).map(([i]) => i),
+  name: room.name, category: room.category, max: room.max, banned: room.banned.size });
+const newCode = () => {
+  let code;
+  do code = String(randomInt(100000000, 1000000000)); while ([...rooms.values()].some(r => r.code === code));
+  return code;
+};
+// A new phone code disconnects the phone and shuts out anyone holding the old one.
+function resetPhone(room) {
+  room.code = newCode();
+  if (room.phone) room.phone.close(4000, 'The owner stopped phone sharing.');
+}
+
+function moderate(room, id, m) {
+  const boss = room.owner === id, target = room.users.get(m.id);
+  const stopShare = (i, u) => {
+    u.sharing = false;
+    send(u.ws, { type: 'stopshare' });
+    toRoom(room, { type: 'state', id: i, sharing: false }, u.ws);
+  };
+  if (m.type === 'kick' || m.type === 'ban') {
+    if (!canModerate(room, id, m.id)) return;
+    if (m.type === 'ban') for (const k of keys(target)) room.banned.add(k);
+    target.ws.close(4010, m.type === 'ban' ? 'You were banned from this group.' : 'You were removed from this group.');
+    if (m.type === 'ban') ownerChanged(room);
+    return;
+  }
+  if (m.type === 'unban') room.banned.clear();
+  else if (m.type === 'mute') {
+    if (!canModerate(room, id, m.id)) return;
+    target.muted = !!m.on;
+    for (const k of keys(target)) room.muted[m.on ? 'add' : 'delete'](k);
+  } else if (m.type === 'delete') return toRoom(room, { type: 'delete', msg: String(m.msg) });
+  else if (m.type === 'stopshare') {
+    if (m.id === 'phone') resetPhone(room);
+    else if (canModerate(room, id, m.id)) return stopShare(m.id, target);
+    else return;
+  } else if (m.type === 'appoint') {
+    if (!boss || !target || m.id === id) return;
+    target.co = !!m.on;
+    for (const k of keys(target)) room.appointed[m.on ? 'add' : 'delete'](k);
+  } else if (m.type === 'set') {
+    const allowed = { chat: ['on', 'slow', 'off'], share: ['all', 'managers'], yt: ['all', 'managers'] };
+    if (!allowed[m.key]?.includes(m.value)) return;
+    room.set[m.key] = m.value;
+    if (m.key === 'share' && m.value === 'managers') {
+      resetPhone(room);
+      for (const [i, u] of room.users) if (u.sharing && !manages(room, i)) stopShare(i, u);
+    }
+  } else if (m.type === 'edit') {
+    if (!boss || !clean(m.name, 40)) return;
+    room.name = clean(m.name, 40);
+    room.category = clean(m.category, 20) || 'Other';
+    room.max = Math.min(8, Math.max(2, parseInt(m.max, 10) || 8));
+    updateLobby();
+  } else return;
+  ownerChanged(room);
+}
 const tellOwner = (room, msg) => { for (const [i, u] of room.users) if (manages(room, i)) send(u.ws, msg); };
 function ownerChanged(room) {
-  toRoom(room, { type: 'owner', owner: room.owner, co: coOwners(room), locked: room.locked });
+  toRoom(room, { type: 'owner', ...details(room) });
+  for (const [i, u] of room.users) send(u.ws, { type: 'code', code: may(room, i, 'share') ? room.code : '' });
   for (const [id, p] of room.pending) tellOwner(room, { type: 'request', id, name: p.name });
 }
 
@@ -141,12 +206,14 @@ function admit(room, id, user) {
   // 3 stars take over, unless the owner already has 3 stars: then they are co-owner
   const takeOver = !room.owner || (user.level === 3 && room.users.get(room.owner).level < 3);
   room.users.set(id, user);
+  user.muted = user.level < 3 && keys(user).some(k => room.muted.has(k));
+  user.co = keys(user).some(k => room.appointed.has(k));
   if (takeOver) room.owner = id;
-  send(user.ws, { type: 'welcome', id, ice, code: room.code, room: room.name, live: !!room.phone,
-    yt: video(room.yt), users: others, owner: room.owner, co: coOwners(room), locked: room.locked });
+  send(user.ws, { type: 'welcome', id, ice, code: may(room, id, 'share') ? room.code : '', live: !!room.phone,
+    yt: video(room.yt), users: others, ...details(room) });
   clearTimeout(room.timer);
   toRoom(room, { type: 'join', id, name: user.name, picture: user.picture }, user.ws);
-  if (takeOver || user.level === 3) ownerChanged(room);
+  if (takeOver || manages(room, id) || user.muted) ownerChanged(room);
   tellOwner(room, { type: 'cancel', id });
   updateLobby();
 }
@@ -182,7 +249,7 @@ function auth(req, url, res) {
       }
       const name = clean(t.name, 24) || 'Google user';
       const picture = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//.test(t.picture) ? t.picture : '';
-      const body = Buffer.from(JSON.stringify({ n: name, p: picture, e: Date.now() + 7 * 86400000 })).toString('base64url');
+      const body = Buffer.from(JSON.stringify({ s: t.sub, n: name, p: picture, e: Date.now() + 7 * 86400000 })).toString('base64url');
       reply(200, { token: body + '.' + signSession(body), name, picture });
     } catch {
       reply(502, { error: 'Could not reach Google. Try again.' });
@@ -234,7 +301,9 @@ wss.on('connection', (ws, req) => {
     const login = session(q.get('session'));
     let name = clean((login?.n || q.get('name'))?.replace(/[★⭐👑🛡]/gu, ''), 24) || 'Guest';
     if (level) name = '★'.repeat(level) + ' ' + name;
-    const user = { ws, name, level, picture: login?.p || '' };
+    const device = clean(q.get('device'), 60);
+    const user = { ws, name, level, picture: login?.p || '', device: device && 'd:' + device, sub: login?.s ? 'g:' + login.s : '' };
+    if (level < 3 && keys(user).some(k => room.banned.has(k))) return ws.close(4011, 'You are banned from this group.');
     ws.on('message', data => {
       const m = parse(data);
       if (!room.users.has(id)) return; // still waiting for the owner
@@ -252,13 +321,24 @@ wss.on('connection', (ws, req) => {
         const to = room.users.get(m.to);
         if (to) send(to.ws, { type: 'signal', from: id, data: m.data });
       } else if (m.type === 'chat' && clean(m.text, 500)) {
-        toRoom(room, { type: 'chat', name: user.name, picture: user.picture, text: clean(m.text, 500) });
+        const boss = manages(room, id);
+        if (!boss && room.set.chat === 'off') return send(ws, { type: 'notice', text: 'Chat is turned off.' });
+        if (!boss && room.set.chat === 'slow' && Date.now() - user.lastChat < 10000) {
+          return send(ws, { type: 'notice', text: 'Slow mode: wait 10 seconds between messages.' });
+        }
+        user.lastChat = Date.now();
+        toRoom(room, { type: 'chat', msg: randomUUID(), name: user.name, picture: user.picture, text: clean(m.text, 500) });
       } else if (m.type === 'yt') {
+        if (!may(room, id, 'yt')) return send(ws, { type: 'yt', yt: video(room.yt) });
         if (m.video && !/^[\w-]{11}$/.test(m.video)) return;
         room.yt = m.video ? { video: m.video, by: room.yt?.video === m.video ? room.yt.by : id, playing: !!m.playing, time: Math.max(0, +m.time || 0), at: Date.now() } : null;
         toRoom(room, { type: 'yt', yt: video(room.yt) }, ws);
       } else if (m.type === 'state') {
-        toRoom(room, { type: 'state', id, sharing: !!m.sharing }, ws);
+        if (m.sharing && !may(room, id, 'share')) return send(ws, { type: 'stopshare' });
+        user.sharing = !!m.sharing;
+        toRoom(room, { type: 'state', id, sharing: user.sharing }, ws);
+      } else if (manages(room, id)) {
+        moderate(room, id, m);
       }
     });
     ws.on('close', () => {
@@ -266,7 +346,8 @@ wss.on('connection', (ws, req) => {
       if (!room.users.delete(id)) return;
       toRoom(room, { type: 'leave', id });
       if (room.owner === id) { // highest plan next, then whoever has been here longest
-        room.owner = [...room.users].sort((x, y) => y[1].level - x[1].level)[0]?.[0] || null;
+        const rank = u => u.level === 3 ? 4 : u.co ? 3 : u.level;
+        room.owner = [...room.users].sort((x, y) => rank(y[1]) - rank(x[1]))[0]?.[0] || null;
         if (room.owner) ownerChanged(room);
       }
       if (!room.users.size) {
@@ -298,7 +379,8 @@ wss.on('connection', (ws, req) => {
     do code = String(randomInt(100000000, 1000000000)); while ([...rooms.values()].some(r => r.code === code));
     const room = { id: randomUUID().slice(0, 8), name: clean(m.name, 40), category: clean(m.category, 20) || 'Other',
       max: Math.min(8, Math.max(2, parseInt(m.max, 10) || 8)), code, users: new Map(), phone: null,
-      owner: null, locked: false, pending: new Map() };
+      owner: null, locked: false, pending: new Map(),
+      set: { chat: 'on', share: 'all', yt: 'all' }, banned: new Set(), muted: new Set(), appointed: new Set() };
     rooms.set(room.id, room);
     expire(room);
     send(ws, { type: 'created', id: room.id });
