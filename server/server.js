@@ -89,6 +89,9 @@ const free = () => !process.env.UPI_ID;
 const tier = n => [1, 2, 3].includes(+n) ? +n : 0;
 const codeTier = code => vipUntil(code) ? tier(String(code).trim().split('-')[1][0]) || 1 : 0;
 
+// Lifetime verification: a signature tied to the buyer's Google account, no expiry.
+const passFor = sub => secret.length >= 12 && sub ? sign('verified:' + sub) : '';
+
 let wrong = 0;
 setInterval(() => { wrong = 0; }, 600000).unref();
 
@@ -106,12 +109,15 @@ function vip(req, url, res) {
   req.on('data', d => { text += d; if (text.length > 1000) req.destroy(); });
   req.on('end', () => {
     let m; try { m = JSON.parse(text) || {}; } catch { m = {}; }
-    if (url.pathname === '/vip/check') return reply(200, { until: vipUntil(m.code), tier: codeTier(m.code) });
+    if (url.pathname === '/vip/check') {
+      const until = vipUntil(m.code);
+      return reply(200, { until, tier: codeTier(m.code), pass: until ? passFor(session(m.session)?.s) : '' });
+    }
     if (url.pathname !== '/vip/new') return reply(404, {});
     if (secret.length < 12) return reply(503, { error: 'Set VIP_SECRET (12+ characters) in Render.' });
     if (wrong >= 10) return reply(429, { error: 'Too many wrong tries. Wait 10 minutes.' });
     if (!same(String(m.key || ''), secret)) { wrong++; return reply(403, { error: 'Wrong secret.' }); }
-    const days = Math.min(366, Math.max(1, parseInt(m.days, 10) || 30));
+    const days = 30; // plans are bought month by month
     const body = (Math.ceil(Date.now() / 86400000) + days).toString(36) + '-' + (tier(m.tier) || 1) + randomBytes(3).toString('hex');
     reply(200, { code: body + '-' + sign(body) });
   });
@@ -120,10 +126,10 @@ function vip(req, url, res) {
 const admin = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>VIP codes</title>
 <body style="font:16px system-ui;padding:16px"><h3>Make a VIP code</h3>
 <p>Check that the money arrived in your bank or UPI app first.</p>
-<form><input type="password" id="key" placeholder="VIP secret" required> <select id="tier"><option value="1">Bronze</option><option value="2">Silver</option><option value="3">Gold</option></select> <input id="days" type="number" value="30"> days
+<form><input type="password" id="key" placeholder="VIP secret" required> <select id="tier"><option value="1">Bronze</option><option value="2">Silver</option><option value="3">Gold</option></select> (30 days)
 <button>Make code</button></form><p id="out" style="font:20px monospace;word-break:break-all"></p>
 <script>document.querySelector('form').onsubmit=async e=>{e.preventDefault();
-const r=await (await fetch('/vip/new',{method:'POST',body:JSON.stringify({key:key.value,days:days.value,tier:tier.value})})).json();
+const r=await (await fetch('/vip/new',{method:'POST',body:JSON.stringify({key:key.value,tier:tier.value})})).json();
 out.textContent=r.code||r.error}</script>`;
 
 const manages = (room, id) => { const u = room.users.get(id); return !!u && (room.owner === id || u.level === 3 || u.co); };
@@ -209,7 +215,7 @@ function admit(room, id, user) {
   user.muted = user.level < 3 && keys(user).some(k => room.muted.has(k));
   user.co = keys(user).some(k => room.appointed.has(k));
   if (takeOver) room.owner = id;
-  send(user.ws, { type: 'welcome', id, ice, signedIn: user.signed, code: may(room, id, 'share') ? room.code : '', live: !!room.phone,
+  send(user.ws, { type: 'welcome', id, ice, signedIn: user.signed, pass: user.pass, code: may(room, id, 'share') ? room.code : '', live: !!room.phone,
     yt: video(room.yt), users: others, ...details(room) });
   clearTimeout(room.timer);
   toRoom(room, { type: 'join', id, name: user.name, picture: user.picture }, user.ws);
@@ -304,10 +310,14 @@ wss.on('connection', (ws, req) => {
     const id = randomUUID();
     const level = codeTier(q.get('vip')) || (free() ? tier(q.get('plan')) : 0);
     const login = session(q.get('session'));
-    let name = clean((login?.n || q.get('name'))?.replace(/[★⭐👑🛡]/gu, ''), 24) || 'Guest';
+    let name = clean((login?.n || q.get('name'))?.replace(/[★⭐👑🛡✔✓✅☑]/gu, ''), 24) || 'Guest';
+    // only a paid code earns the tick; free plans do not
+    const pass = passFor(login?.s);
+    const verified = !!pass && (!!codeTier(q.get('vip')) || same(String(q.get('pass') || ''), pass));
     if (level) name = '★'.repeat(level) + ' ' + name;
+    if (verified) name += ' ✔';
     const device = clean(q.get('device'), 60);
-    const user = { ws, name, level, signed: !!login, picture: login?.p || '', device: device && 'd:' + device, sub: login?.s ? 'g:' + login.s : '' };
+    const user = { ws, name, level, pass: verified ? pass : '', signed: !!login, picture: login?.p || '', device: device && 'd:' + device, sub: login?.s ? 'g:' + login.s : '' };
     if (level < 3 && keys(user).some(k => room.banned.has(k))) return ws.close(4011, 'You are banned from this group.');
     ws.on('message', data => {
       const m = parse(data);
