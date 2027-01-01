@@ -53,6 +53,9 @@ h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(
 .tile img~small{position:absolute;top:6px;left:6px;margin:0;padding:3px 8px;border-radius:8px;background:#000a}
 .tile .role{display:block;font-style:normal;font-size:12px;color:var(--accent)}
 #log button{display:none;font-size:11px;padding:2px 8px;margin-top:4px}#log.mod button{display:inline-block}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:8px;margin-right:5px;color:#111;vertical-align:middle}
+.t1{--m:#cd7f32}.t2{--m:#c0c8d0}.t3{--m:#ffc93c}.badge{background:var(--m)}
+.plan.t1,.plan.t2,.plan.t3{border-color:var(--m);color:var(--m)}.plan.on{background:var(--m);color:#111}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button">♥ Support / VIP</button></div>
@@ -147,7 +150,23 @@ $('size').onclick = () => {
 };
 $('search').oninput = draw;
 
+const medals = ['Bronze', 'Silver', 'Gold'];
+function named(full) {
+  const [, stars, name] = full.match(/^(★{0,3}) ?(.*)$/s);
+  const out = document.createElement('span');
+  if (stars) out.append(el('span', medals[stars.length - 1], 'badge t' + stars.length));
+  out.append(name);
+  return out;
+}
+const medalText = text => text.replace(/^(★{1,3}) /, (_, s) => medals[s.length - 1] + ' ');
+
 function el(tag, text, cls) { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }
+
+function players(names) {
+  const box = el('div', names.length ? '' : 'Empty', 'muted');
+  names.forEach((n, i) => box.append(i ? ', ' : '', named(n)));
+  return box;
+}
 
 function draw() {
   const q = $('search').value.toLowerCase();
@@ -158,7 +177,7 @@ function draw() {
     join.disabled = r.users.length >= r.max;
     join.onclick = () => enter(r.id);
     card.append(el('b', (r.locked ? '🔒 ' : '') + r.name), el('div', r.category + ' · ' + r.users.length + '/' + r.max, 'muted'),
-      el('div', r.users.join(', ') || 'Empty', 'muted'), join);
+      players(r.users), join);
     return card;
   }));
   if (!shown.length) $('cards').append(el('div', 'No groups yet. Create one.', 'muted'));
@@ -312,7 +331,9 @@ function ownerPanel() {
   const boss = owner === myId;
   $('members').replaceChildren(...[...peers].map(([id, p]) => {
     const row = el('div', '', 'row'), theirs = id === owner || co.includes(id);
-    row.append(el('span', p.name, 'grow'));
+    const who = named(p.name);
+    who.className = 'grow';
+    row.append(who);
     const button = (text, msg) => { const b = el('button', text); b.type = 'button'; b.onclick = () => out({ ...msg, id }); row.append(b); };
     const safe = id === owner || /^★★★ /.test(p.name) || (!boss && theirs);
     if (!safe) {
@@ -368,7 +389,9 @@ function addRequest(m) {
   const yes = el('button', 'Accept', 'on'), no = el('button', 'Decline');
   yes.onclick = () => answer(true);
   no.onclick = () => answer(false);
-  row.append(el('span', m.name + ' wants to join', 'grow'), yes, no);
+  const asker = el('span', '', 'grow');
+  asker.append(named(m.name), ' wants to join');
+  row.append(asker, yes, no);
   $('requests').append(row);
 }
 
@@ -388,7 +411,7 @@ function people() {
     const tile = el('button', '', 'tile' + (id === watching ? ' watching' : ''));
     tile.type = 'button';
     const picture = id === myId ? me?.picture : peers.get(id)?.picture;
-    tile.append(picture ? photo(picture.replace(/=s\d+(-c)?$/, '=s512-c')) : el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), el('span', name.replace(/^★+ /, '')));
+    tile.append(picture ? photo(picture.replace(/=s\d+(-c)?$/, '=s512-c')) : el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), named(name));
     if (id === myId || peers.has(id)) tile.lastChild.append(el('em', id === owner ? 'Owner' : co.includes(id) ? 'Co-owner' : 'Guest', 'role'));
     if (show) tile.append(el('small', id === watching ? 'Watching' : '▶ Watch'));
     tile.onclick = () => { if (show) watch(id); else watch(null); };
@@ -433,7 +456,9 @@ function showStage() {
 function say(name, text, picture, msg) {
   const line = document.createElement('div');
   if (picture) line.append(photo(picture));
-  line.append(el('b', name + ': '), document.createTextNode(text));
+  const who = el('b', '');
+  who.append(named(name), ': ');
+  line.append(who, document.createTextNode(text));
   if (msg) {
     line.id = 'msg-' + msg;
     const del = el('button', 'Delete');
@@ -478,7 +503,7 @@ async function onMessage(e) {
   } else if (m.type === 'join') {
     Object.assign(peer(m.id, m.name), { name: m.name, picture: m.picture }); people();
     if (screenStream) out({ type: 'state', sharing: true });
-    say('Watchpair', m.name + ' joined');
+    say('Watchpair', medalText(m.name) + ' joined');
   } else if (m.type === 'leave') { drop(m.id); people(); showStage(); }
   else if (m.type === 'signal') await signal(m.from, m.data);
   else if (m.type === 'state') { peer(m.id).sharing = m.sharing; showStage(); }
@@ -739,7 +764,7 @@ async function checkVip(code) {
 }
 const vipText = until => 'VIP is active until ' + new Date(until).toLocaleDateString() + '.';
 
-const rejoin = () => roomId ? ' Rejoin the group to show your stars.' : '';
+const rejoin = () => roomId ? ' Rejoin the group to show your badge.' : '';
 $('support').onclick = async () => {
   $('pay').showModal();
   $('payBody').hidden = true;
@@ -748,7 +773,7 @@ $('support').onclick = async () => {
     const i = await (await fetch('/vip/info')).json();
     $('codeRow').hidden = i.free;
     $('plans').replaceChildren(...i.plans.map((plan, n) => {
-      const b = el('button', '★'.repeat(n + 1) + ' ' + plan.name + (i.free ? '' : ' · ₹' + plan.price), 'plan');
+      const b = el('button', plan.name + (i.free ? '' : ' · ₹' + plan.price), 'plan t' + (n + 1));
       b.type = 'button';
       b.onclick = () => {
         for (const x of $('plans').children) x.classList.toggle('on', x === b);
