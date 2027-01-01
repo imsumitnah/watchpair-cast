@@ -94,6 +94,7 @@ h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(
 @keyframes twinkle{0%,100%{opacity:.25;scale:.75}50%{opacity:1;scale:1.15}}
 @keyframes sweep{0%,35%{background-position:150% 0}75%,100%{background-position:-60% 0}}
 @media(prefers-reduced-motion:reduce){.ring::before,.ring::after,.orbit,.spark,.spark i,.shine{animation:none}.shine{display:none}}
+.tick{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin-left:4px;border-radius:50%;background:#2f95ff;color:#fff;font-size:10px;vertical-align:middle}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button">♥ Support / VIP</button></div>
@@ -192,20 +193,26 @@ $('search').oninput = draw;
 
 const medals = ['Bronze', 'Silver', 'Gold'];
 function named(full) {
-  const [, stars, name] = full.match(/^(★{0,3}) ?(.*)$/s);
+  const verified = full.endsWith(' ✔');
+  const [, stars, name] = (verified ? full.slice(0, -2) : full).match(/^(★{0,3}) ?(.*)$/s);
   const out = document.createElement('span');
   if (stars) out.append(el('span', medals[stars.length - 1], 'badge t' + stars.length));
   out.append(name);
+  if (verified) {
+    const tick = el('span', '✔', 'tick');
+    tick.title = 'Verified';
+    out.append(tick);
+  }
   return out;
 }
-const medalText = text => text.replace(/^(★{1,3}) /, (_, s) => medals[s.length - 1] + ' ');
+const medalText = text => text.replace(/ ✔$/, '').replace(/^(★{1,3}) /, (_, s) => medals[s.length - 1] + ' ');
 
 function el(tag, text, cls) { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }
 
 const colours = ['#689f38', '#00897b', '#ef6c00', '#5e35b1', '#c2185b', '#1976d2'];
 function seat(u) {
   const box = el('div', '', 'seat');
-  const plain = u.name.replace(/^★+ /, '');
+  const plain = u.name.replace(/^★+ /, '').replace(/ ✔$/, '');
   if (u.picture) {
     const img = photo(u.picture);
     img.className = 'face';
@@ -213,7 +220,7 @@ function seat(u) {
   } else {
     const face = el('div', plain.split(' ').map(w => [...w][0]).join('').slice(0, 2).toUpperCase(), 'face');
     face.style.background = colours[[...plain].reduce((n, c) => n + c.codePointAt(0), 0) % colours.length];
-    if (!u.verified) face.append(el('small', 'UNVERIFIED'));
+    if (!u.verified && !u.name.endsWith(' ✔')) face.append(el('small', 'UNVERIFIED'));
     box.append(face);
   }
   const level = (u.name.match(/^★*/) || [''])[0].length;
@@ -299,7 +306,7 @@ async function enter(id) {
   $('mic').textContent = 'Mic off';
   $('mic').className = '';
 
-  ws = new WebSocket(wsBase + 'role=user&room=' + encodeURIComponent(id) + '&name=' + encodeURIComponent($('name').value) + '&session=' + encodeURIComponent(stored('session')) + '&device=' + encodeURIComponent(deviceId()) + '&vip=' + encodeURIComponent(stored('vip')) + '&plan=' + encodeURIComponent(stored('plan')));
+  ws = new WebSocket(wsBase + 'role=user&room=' + encodeURIComponent(id) + '&name=' + encodeURIComponent($('name').value) + '&session=' + encodeURIComponent(stored('session')) + '&device=' + encodeURIComponent(deviceId()) + '&vip=' + encodeURIComponent(stored('vip')) + '&plan=' + encodeURIComponent(stored('plan')) + '&pass=' + encodeURIComponent(stored('pass')));
   ws.binaryType = 'arraybuffer';
   ws.onmessage = onMessage;
   ws.onclose = e => leave(e.reason || 'Disconnected. Join again.');
@@ -394,7 +401,7 @@ function drop(id) {
   peers.delete(id);
 }
 
-let owner = null, co = [], locked = false, muted = [], set = { chat: 'on', share: 'all', yt: 'all' }, info = {};
+let myTick = false, owner = null, co = [], locked = false, muted = [], set = { chat: 'on', share: 'all', yt: 'all' }, info = {};
 const manager = () => owner === myId || co.includes(myId);
 const may = what => set[what] === 'all' || manager();
 function deviceId() {
@@ -486,7 +493,7 @@ const hasShow = id => id === videoOwner() || (id === 'phone' && live) ||
   (id === myId ? !!screenStream : !!peers.get(id)?.sharing);
 
 function people() {
-  const all = [[myId, 'You'], ...[...peers].map(([id, p]) => [id, p.name])];
+  const all = [[myId, myTick ? 'You ✔' : 'You'], ...[...peers].map(([id, p]) => [id, p.name])];
   if (live) all.push(['phone', 'Phone screen']);
   if (videoOwner() === 'video') all.push(['video', 'YouTube']);
   if ($('panel').open) ownerPanel(); // keep the member list current
@@ -581,6 +588,8 @@ async function onMessage(e) {
     history.replaceState(null, '', '?room=' + roomId);
     myId = m.id; ice = m.ice; live = m.live;
     showCode(m.code);
+    if (m.pass) { try { localStorage.setItem('pass', m.pass); } catch {} }
+    myTick = !!m.pass;
     if (me && !m.signedIn) expired();
     for (const u of m.users) peer(u.id, u.name).picture = u.picture;
     setVideo(m.yt);
@@ -855,7 +864,7 @@ fetch('/auth/config').then(r => r.json()).then(({ clientId }) => {
 // Support and VIP
 function stored(key) { try { return localStorage.getItem(key) || ''; } catch { return ''; } }
 async function checkVip(code) {
-  return (await (await fetch('/vip/check', { method: 'POST', body: JSON.stringify({ code }) })).json()).until;
+  return (await (await fetch('/vip/check', { method: 'POST', body: JSON.stringify({ code, session: stored('session') }) })).json());
 }
 const vipText = until => 'VIP is active until ' + new Date(until).toLocaleDateString() + '.';
 
@@ -881,12 +890,12 @@ $('support').onclick = async () => {
         $('upiId').textContent = i.upi;
         $('upiLink').textContent = 'Pay ₹' + plan.price + ' with a UPI app';
         $('upiLink').href = 'upi://pay?' + new URLSearchParams({ pa: i.upi, pn: i.name, am: plan.price, cu: 'INR', tn: 'Watchpair ' + plan.name }).toString().replace(/\+/g, '%20');
-        $('after').textContent = 'After paying, send the transaction ID (UTR) and plan name to ' + (i.contact || 'the site owner') + ' to get your code. Plans last ' + i.days + ' days.';
+        $('after').textContent = 'After paying, send the transaction ID (UTR) and plan name to ' + (i.contact || 'the site owner') + ' to get your code. Rings and room powers last ' + i.days + ' days. Sign in with Google first: your photo and verified tick stay for life.';
       };
       return b;
     }));
     if (i.free) $('plans').children[stored('plan') - 1]?.classList.add('on');
-    else if (stored('vip')) { const until = await checkVip(stored('vip')); $('vipMsg').textContent = until ? vipText(until) : 'Your VIP code has expired.'; }
+    else if (stored('vip')) { const { until } = await checkVip(stored('vip')); $('vipMsg').textContent = until ? vipText(until) : 'Your VIP code has expired.'; }
   } catch { $('vipMsg').textContent = 'Could not load. Try again.'; }
 };
 $('payClose').onclick = () => $('pay').close();
@@ -894,11 +903,12 @@ $('upiCopy').onclick = () => navigator.clipboard.writeText($('upiId').textConten
 $('redeem').onclick = async () => {
   const code = $('vipCode').value.trim();
   try {
-    const until = await checkVip(code);
+    const { until, pass } = await checkVip(code);
     if (!until) { $('vipMsg').textContent = 'That code is not valid or has expired.'; return; }
     localStorage.setItem('vip', code);
+    if (pass) localStorage.setItem('pass', pass);
     $('vipCode').value = '';
-    $('vipMsg').textContent = vipText(until) + rejoin();
+    $('vipMsg').textContent = vipText(until) + (pass ? ' Your verified tick is yours for life.' : ' Sign in with Google to get your lifetime tick.') + rejoin();
   } catch { $('vipMsg').textContent = 'Could not activate. Try again.'; }
 };
 </script></body></html>
