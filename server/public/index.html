@@ -106,12 +106,18 @@ h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(
 /* chat messages from Silver and Gold users, matching their room cards */
 #log{padding:6px}
 #log .by2,#log .by3{position:relative;border-color:transparent}
-#log .by2{--edge:conic-gradient(from var(--turn),#5f7182,#e8f4ff,#fff,#8fa3b8,#5f7182,#e8f4ff,#fff,#8fa3b8,#5f7182);box-shadow:0 0 8px 1px #8cc8ff99;--shine:#8cc8ff}
-#log .by3{--edge:conic-gradient(from var(--turn),#8a5600,#ffd000,#fffbe0,#ffb300,#8a5600,#ffd000,#fffbe0,#ffb300,#8a5600);box-shadow:0 0 10px 2px #ffbb00aa;--shine:#ffbb00}
-#log .by2::before,#log .by3::before{content:'';position:absolute;inset:-1px;border-radius:inherit;padding:2px;background:var(--edge);pointer-events:none;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:edge 3s linear infinite}
-#log .by2 .words,#log .by3 .words{animation:words 1.8s ease-in-out infinite}
-@keyframes words{0%,100%{text-shadow:0 0 2px var(--shine)}50%{text-shadow:0 0 10px var(--shine),0 0 3px var(--shine)}}
-@media(prefers-reduced-motion:reduce){#log .by2::before,#log .by3::before,#log .words{animation:none!important}}
+#log .by2{box-shadow:0 0 8px 1px #8cc8ff66;--base:#8fb4d6;--light:#fff}
+#log .by3{box-shadow:0 0 10px 2px #ffbb0077;--base:#d99a00;--light:#fff3b0}
+.orbitline{position:absolute;left:-1px;top:-1px;width:calc(100% + 2px);height:calc(100% + 2px);overflow:visible;pointer-events:none}
+.orbitline rect{x:1px;y:1px;width:calc(100% - 2px);height:calc(100% - 2px);fill:none;stroke-width:2px}
+.orbitline .track{stroke:var(--base);opacity:.55}
+.orbitline .runner{stroke:var(--light);stroke-width:3px;stroke-linecap:round;stroke-dasharray:18 32;animation:run 3.2s linear infinite;filter:drop-shadow(0 0 3px var(--base))}
+@keyframes run{to{stroke-dashoffset:-100}}
+.typed{opacity:0;animation:fade .45s ease-in forwards}
+.word{display:inline-block;max-width:100%;opacity:0;animation:rise .55s ease-out forwards}
+@keyframes fade{to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.orbitline .runner,.typed,.word{animation:none}.typed,.word{opacity:1}}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button">♥ Support / VIP</button></div>
@@ -561,6 +567,40 @@ function showStage() {
   people();
 }
 
+// Gold messages type in letter by letter; Silver messages arrive word by word.
+function reveal(text, level) {
+  const box = el('span', '', 'words');
+  const parts = level === 3
+    ? (window.Intl?.Segmenter ? [...new Intl.Segmenter().segment(text)].map(x => x.segment) : [...text])
+    : text.split(/(\s+)/).filter(Boolean);
+  const count = parts.filter(x => x.trim()).length || 1;
+  const step = level === 3 ? Math.min(55, 7000 / count) : Math.min(180, 5000 / count);
+  let n = 0;
+  for (const part of parts) {
+    if (!part.trim()) { box.append(part); continue; }
+    const piece = el('span', part, level === 3 ? 'typed' : 'word');
+    piece.style.animationDelay = Math.round(n++ * step) + 'ms';
+    box.append(piece);
+  }
+  return box;
+}
+
+// An SVG outline moves at one steady speed all the way round, including the short sides.
+function orbit() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'orbitline');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const name of ['track', 'runner']) {
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('class', name);
+    rect.setAttribute('rx', '11');
+    rect.setAttribute('pathLength', '100');
+    svg.append(rect);
+  }
+  return svg;
+}
+
 function say(name, text, picture, msg) {
   const line = document.createElement('div');
   if (picture) line.append(photo(picture));
@@ -568,7 +608,8 @@ function say(name, text, picture, msg) {
   who.append(named(name), ': ');
   const level = name.match(/^★*/)[0].length; // Silver and Gold messages get an animated edge
   if (level >= 2) line.className = 'by' + level;
-  line.append(who, el('span', text, 'words'));
+  line.append(who, level >= 2 ? reveal(text, level) : el('span', text, 'words'));
+  if (level >= 2) line.append(orbit());
   if (msg) {
     line.id = 'msg-' + msg;
     const del = el('button', 'Delete');
