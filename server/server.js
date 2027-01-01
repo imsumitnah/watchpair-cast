@@ -20,7 +20,7 @@ const lobby = new Set();
 const clean = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
 const list = () => ({ type: 'rooms', rooms: [...rooms.values()].map(r => ({
-  id: r.id, name: r.name, category: r.category, max: r.max, locked: r.locked, language: r.language, level: r.level,
+  id: r.id, name: r.name, category: r.category, max: r.max, locked: r.locked, tier: r.tier || 0, language: r.language, level: r.level,
   users: [...r.users.values()].map(u => ({ name: u.name, picture: u.picture, verified: !!u.sub })) })) });
 const updateLobby = () => { const m = list(); for (const ws of lobby) send(ws, m); };
 const toRoom = (room, msg, except) => { for (const u of room.users.values()) if (u.ws !== except) send(u.ws, msg); };
@@ -212,6 +212,7 @@ function admit(room, id, user) {
   // 3 stars take over, unless the owner already has 3 stars: then they are co-owner
   const takeOver = !room.owner || (user.level === 3 && room.users.get(room.owner).level < 3);
   room.users.set(id, user);
+  room.tier ??= user.level; // the creator is first in: their plan styles the room card
   user.muted = user.level < 3 && keys(user).some(k => room.muted.has(k));
   user.co = keys(user).some(k => room.appointed.has(k));
   if (takeOver) room.owner = id;
