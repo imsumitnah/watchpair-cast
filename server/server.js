@@ -209,7 +209,7 @@ function admit(room, id, user) {
   user.muted = user.level < 3 && keys(user).some(k => room.muted.has(k));
   user.co = keys(user).some(k => room.appointed.has(k));
   if (takeOver) room.owner = id;
-  send(user.ws, { type: 'welcome', id, ice, code: may(room, id, 'share') ? room.code : '', live: !!room.phone,
+  send(user.ws, { type: 'welcome', id, ice, signedIn: user.signed, code: may(room, id, 'share') ? room.code : '', live: !!room.phone,
     yt: video(room.yt), users: others, ...details(room) });
   clearTimeout(room.timer);
   toRoom(room, { type: 'join', id, name: user.name, picture: user.picture }, user.ws);
@@ -235,6 +235,11 @@ function auth(req, url, res) {
   };
   const clientId = process.env.GOOGLE_CLIENT_ID || '';
   if (url.pathname === '/auth/config') return reply(200, { clientId });
+  if (url.pathname === '/auth/check' && req.method === 'POST') {
+    let token = '';
+    req.on('data', d => { token += d; if (token.length > 2000) req.destroy(); });
+    return req.on('end', () => reply(200, { ok: !!session(token) }));
+  }
   if (url.pathname !== '/auth/google' || req.method !== 'POST' || !clientId) return reply(404, {});
   let text = '';
   req.on('data', d => { text += d; if (text.length > 5000) req.destroy(); });
@@ -302,7 +307,7 @@ wss.on('connection', (ws, req) => {
     let name = clean((login?.n || q.get('name'))?.replace(/[★⭐👑🛡]/gu, ''), 24) || 'Guest';
     if (level) name = '★'.repeat(level) + ' ' + name;
     const device = clean(q.get('device'), 60);
-    const user = { ws, name, level, picture: login?.p || '', device: device && 'd:' + device, sub: login?.s ? 'g:' + login.s : '' };
+    const user = { ws, name, level, signed: !!login, picture: login?.p || '', device: device && 'd:' + device, sub: login?.s ? 'g:' + login.s : '' };
     if (level < 3 && keys(user).some(k => room.banned.has(k))) return ws.close(4011, 'You are banned from this group.');
     ws.on('message', data => {
       const m = parse(data);
