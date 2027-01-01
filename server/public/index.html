@@ -46,6 +46,12 @@ aside{background:var(--panel);border:1px solid var(--line);border-radius:18px;pa
 h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(--line);border-radius:18px;width:min(380px,92vw);overflow-wrap:anywhere}dialog::backdrop{background:#000a}.paybtn{display:block;text-align:center;background:var(--accent);color:#052019;font-weight:600;padding:12px;border-radius:12px;text-decoration:none}
 .plan{display:block;width:100%;margin-bottom:8px;text-align:left}
 .pic{width:40px;height:40px;border-radius:50%}.tile img{display:block;width:48px;height:48px;border-radius:50%;margin:0 auto 8px}#log img{width:22px;height:22px;border-radius:50%;float:left;margin-right:6px}
+#people{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.tile{aspect-ratio:1;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}
+.tile img{position:absolute;inset:0;width:100%;height:100%;margin:0;border-radius:0;object-fit:contain}
+.tile img~span{position:absolute;left:0;right:0;bottom:0;padding:6px;background:#000a}
+.tile img~small{position:absolute;top:6px;left:6px;margin:0;padding:3px 8px;border-radius:8px;background:#000a}
+.tile .role{display:block;font-style:normal;font-size:12px;color:var(--accent)}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button">♥ Support / VIP</button></div>
@@ -305,7 +311,8 @@ function people() {
     const tile = el('button', '', 'tile' + (id === watching ? ' watching' : ''));
     tile.type = 'button';
     const picture = id === myId ? me?.picture : peers.get(id)?.picture;
-    tile.append(picture ? photo(picture) : el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), el('span', (id === owner ? '👑 ' : co.includes(id) ? '🛡️ ' : '') + name));
+    tile.append(picture ? photo(picture.replace(/=s\d+(-c)?$/, '=s512-c')) : el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), el('span', name.replace(/^★+ /, '')));
+    if (id === myId || peers.has(id)) tile.lastChild.append(el('em', id === owner ? 'Owner' : co.includes(id) ? 'Co-owner' : 'Guest', 'role'));
     if (show) tile.append(el('small', id === watching ? 'Watching' : '▶ Watch'));
     tile.onclick = () => { if (show) watch(id); else watch(null); };
     return tile;
