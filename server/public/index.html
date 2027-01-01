@@ -95,6 +95,23 @@ h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(
 @keyframes sweep{0%,35%{background-position:150% 0}75%,100%{background-position:-60% 0}}
 @media(prefers-reduced-motion:reduce){.ring::before,.ring::after,.orbit,.spark,.spark i,.shine{animation:none}.shine{display:none}}
 .tick{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin-left:4px;border-radius:50%;background:#2f95ff;color:#fff;font-size:10px;vertical-align:middle}
+/* room cards created by Silver (2) and Gold (3) users */
+@property --turn{syntax:'<angle>';initial-value:0deg;inherits:false}
+.card.by2,.card.by3{position:relative}
+.card.by2{--edge:conic-gradient(from var(--turn),#5f7182,#e8f4ff,#fff,#8fa3b8,#5f7182,#e8f4ff,#fff,#8fa3b8,#5f7182);box-shadow:0 0 18px 2px #8cc8ff88}
+.card.by3{--edge:conic-gradient(from var(--turn),#8a5600,#ffd000,#fffbe0,#ffb300,#8a5600,#ffd000,#fffbe0,#ffb300,#8a5600);box-shadow:0 0 22px 3px #ffbb0099}
+.card.by2::before,.card.by3::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:3px;background:var(--edge);pointer-events:none;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:edge 3s linear infinite}
+@keyframes edge{to{--turn:360deg}}
+@media(prefers-reduced-motion:reduce){.card.by2::before,.card.by3::before{animation:none}}
+/* chat messages from Silver and Gold users, matching their room cards */
+#log{padding:6px}
+#log .by2,#log .by3{position:relative;border-color:transparent}
+#log .by2{--edge:conic-gradient(from var(--turn),#5f7182,#e8f4ff,#fff,#8fa3b8,#5f7182,#e8f4ff,#fff,#8fa3b8,#5f7182);box-shadow:0 0 8px 1px #8cc8ff99;--shine:#8cc8ff}
+#log .by3{--edge:conic-gradient(from var(--turn),#8a5600,#ffd000,#fffbe0,#ffb300,#8a5600,#ffd000,#fffbe0,#ffb300,#8a5600);box-shadow:0 0 10px 2px #ffbb00aa;--shine:#ffbb00}
+#log .by2::before,#log .by3::before{content:'';position:absolute;inset:-1px;border-radius:inherit;padding:2px;background:var(--edge);pointer-events:none;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:edge 3s linear infinite}
+#log .by2 .words,#log .by3 .words{animation:words 1.8s ease-in-out infinite}
+@keyframes words{0%,100%{text-shadow:0 0 2px var(--shine)}50%{text-shadow:0 0 10px var(--shine),0 0 3px var(--shine)}}
+@media(prefers-reduced-motion:reduce){#log .by2::before,#log .by3::before,#log .words{animation:none!important}}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button">♥ Support / VIP</button></div>
@@ -249,7 +266,7 @@ function draw() {
   const shown = rooms.filter(r => (filter === 'All' || r.category === filter) &&
     [r.name, r.language, r.level].join(' ').toLowerCase().includes(q));
   $('cards').replaceChildren(...shown.map(r => {
-    const card = el('div', '', 'card'), head = el('div', '', 'head'), title = el('div', '', 'title');
+    const card = el('div', '', 'card' + (r.tier >= 2 ? ' by' + r.tier : '')), head = el('div', '', 'head'), title = el('div', '', 'title');
     const first = el('div', '');
     first.append(el('b', r.language), el('em', r.level));
     title.append(first, el('div', (r.locked ? '🔒 ' : '') + r.name, 'topic'));
@@ -549,7 +566,9 @@ function say(name, text, picture, msg) {
   if (picture) line.append(photo(picture));
   const who = el('b', '');
   who.append(named(name), ': ');
-  line.append(who, document.createTextNode(text));
+  const level = name.match(/^★*/)[0].length; // Silver and Gold messages get an animated edge
+  if (level >= 2) line.className = 'by' + level;
+  line.append(who, el('span', text, 'words'));
   if (msg) {
     line.id = 'msg-' + msg;
     const del = el('button', 'Delete');
