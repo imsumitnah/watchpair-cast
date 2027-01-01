@@ -540,6 +540,7 @@ async function onMessage(e) {
     history.replaceState(null, '', '?room=' + roomId);
     myId = m.id; ice = m.ice; live = m.live;
     showCode(m.code);
+    if (me && !m.signedIn) expired();
     for (const u of m.users) peer(u.id, u.name).picture = u.picture;
     setVideo(m.yt);
     update(m);
@@ -780,6 +781,16 @@ $('logout').onclick = () => {
   window.google?.accounts.id.disableAutoSelect();
   showLogin();
 };
+// A sign-in the server no longer accepts would join as a guest without a photo.
+function expired() {
+  try { localStorage.removeItem('session'); } catch {}
+  me = null;
+  showLogin();
+  $('note').textContent = 'Your Google sign-in expired. Sign in again to show your photo.';
+}
+if (me) fetch('/auth/check', { method: 'POST', body: stored('session') })
+  .then(r => r.json()).then(r => { if (!r.ok) expired(); }).catch(() => {});
+
 fetch('/auth/config').then(r => r.json()).then(({ clientId }) => {
   if (!clientId) return;
   const tag = document.createElement('script');
