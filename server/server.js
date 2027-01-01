@@ -20,8 +20,8 @@ const lobby = new Set();
 const clean = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
 const list = () => ({ type: 'rooms', rooms: [...rooms.values()].map(r => ({
-  id: r.id, name: r.name, category: r.category, max: r.max, locked: r.locked,
-  users: [...r.users.values()].map(u => u.name) })) });
+  id: r.id, name: r.name, category: r.category, max: r.max, locked: r.locked, language: r.language, level: r.level,
+  users: [...r.users.values()].map(u => ({ name: u.name, picture: u.picture, verified: !!u.sub })) })) });
 const updateLobby = () => { const m = list(); for (const ws of lobby) send(ws, m); };
 const toRoom = (room, msg, except) => { for (const u of room.users.values()) if (u.ws !== except) send(u.ws, msg); };
 const expire = room => {
@@ -377,7 +377,8 @@ wss.on('connection', (ws, req) => {
     if (m.type !== 'create' || !clean(m.name, 40) || rooms.size >= 200) return;
     let code;
     do code = String(randomInt(100000000, 1000000000)); while ([...rooms.values()].some(r => r.code === code));
-    const room = { id: randomUUID().slice(0, 8), name: clean(m.name, 40), category: clean(m.category, 20) || 'Other',
+    const room = { id: randomUUID().slice(0, 8), name: clean(m.name, 40),
+      language: clean(m.language, 20) || 'English', level: clean(m.level, 20) || 'Any Level', category: clean(m.category, 20) || 'Other',
       max: Math.min(8, Math.max(2, parseInt(m.max, 10) || 8)), code, users: new Map(), phone: null,
       owner: null, locked: false, pending: new Map(),
       set: { chat: 'on', share: 'all', yt: 'all' }, banned: new Set(), muted: new Set(), appointed: new Set() };
