@@ -52,9 +52,21 @@ h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(
 .tile img~span{position:absolute;left:0;right:0;bottom:0;padding:6px;background:#000a}
 .tile img~small{position:absolute;top:6px;left:6px;margin:0;padding:3px 8px;border-radius:8px;background:#000a}
 .tile .role{display:block;font-style:normal;font-size:12px;color:var(--accent)}
+#log button{display:none;font-size:11px;padding:2px 8px;margin-top:4px}#log.mod button{display:inline-block}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button">♥ Support / VIP</button></div>
+<dialog id="panel">
+  <h3>Room controls</h3>
+  <div id="members"></div>
+  <div class="row"><span class="grow">Chat</span><select id="setChat"><option value="on">On</option><option value="slow">Slow mode</option><option value="off">Off</option></select></div>
+  <div class="row"><span class="grow">Screen sharing</span><select id="setShare"><option value="all">Everyone</option><option value="managers">Owner and co-owners</option></select></div>
+  <div class="row"><span class="grow">YouTube</span><select id="setYt"><option value="all">Everyone</option><option value="managers">Owner and co-owners</option></select></div>
+  <div class="row"><button type="button" id="stopPhone">Stop phone share</button><button type="button" id="unban">Unban all</button></div>
+  <form id="edit"><div class="row"><input id="editName" class="grow" maxlength="40" required></div>
+    <div class="row"><select id="editCategory"></select><select id="editMax"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select><button>Save room</button></div></form>
+  <button type="button" id="panelClose">Close</button>
+</dialog>
 <dialog id="pay">
   <h3>Choose your VIP</h3>
   <div id="plans"></div>
@@ -88,7 +100,7 @@ h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(
 
 <section id="room" hidden>
   <div>
-    <div class="row"><b id="roomName" class="grow"></b><button id="lock" hidden>Lock group</button><button id="invite">Invite</button></div>
+    <div class="row"><b id="roomName" class="grow"></b><button id="manage" hidden>Room controls</button><button id="lock" hidden>Lock group</button><button id="invite">Invite</button></div>
     <form class="row" id="ytform"><input id="ytlink" class="grow" placeholder="Search YouTube or paste a link">
       <button>Search</button><button type="button" id="ytclose" hidden>Close video</button></form>
     <div id="results" hidden></div>
@@ -119,7 +131,7 @@ const peers = new Map();
 
 $('name').value = localStorage.getItem('name') || '';
 $('name').onchange = () => localStorage.setItem('name', $('name').value);
-for (const c of categories) $('category').add(new Option(c));
+for (const c of categories) { $('category').add(new Option(c)); $('editCategory').add(new Option(c)); }
 for (const c of ['All', ...categories]) {
   const b = document.createElement('button');
   b.textContent = c;
@@ -184,7 +196,7 @@ async function enter(id) {
   $('mic').textContent = 'Mic off';
   $('mic').className = '';
 
-  ws = new WebSocket(wsBase + 'role=user&room=' + encodeURIComponent(id) + '&name=' + encodeURIComponent($('name').value) + '&session=' + encodeURIComponent(stored('session')) + '&vip=' + encodeURIComponent(stored('vip')) + '&plan=' + encodeURIComponent(stored('plan')));
+  ws = new WebSocket(wsBase + 'role=user&room=' + encodeURIComponent(id) + '&name=' + encodeURIComponent($('name').value) + '&session=' + encodeURIComponent(stored('session')) + '&device=' + encodeURIComponent(deviceId()) + '&vip=' + encodeURIComponent(stored('vip')) + '&plan=' + encodeURIComponent(stored('plan')));
   ws.binaryType = 'arraybuffer';
   ws.onmessage = onMessage;
   ws.onclose = e => leave(e.reason || 'Disconnected. Join again.');
@@ -202,7 +214,11 @@ function leave(message) {
   watching = null;
   owner = null;
   co = [];
+  muted = [];
+  set = { chat: 'on', share: 'all', yt: 'all' };
   locked = false;
+  $('manage').hidden = true;
+  $('panel').close();
   $('requests').replaceChildren();
   $('lock').hidden = true;
   setVideo(null);
@@ -241,7 +257,7 @@ function peer(id, name) {
       const a = new Audio();
       a.srcObject = new MediaStream([e.track]);
       a.screen = !!e.streams[0]?.getVideoTracks().length;
-      a.muted = a.screen && watching !== id;
+      a.muted = a.screen ? watching !== id : muted.includes(id);
       a.play().catch(() => { $('note').textContent = 'Tap "Enable sound" to hear others.'; });
       p.audios.push(a);
     } else { p.video = new MediaStream([e.track]); showStage(); }
@@ -275,9 +291,69 @@ function drop(id) {
   peers.delete(id);
 }
 
-let owner = null, co = [], locked = false;
+let owner = null, co = [], locked = false, muted = [], set = { chat: 'on', share: 'all', yt: 'all' }, info = {};
+const manager = () => owner === myId || co.includes(myId);
+const may = what => set[what] === 'all' || manager();
+function deviceId() {
+  let id = stored('device');
+  if (!id) { id = crypto.randomUUID(); try { localStorage.setItem('device', id); } catch {} }
+  return id;
+}
+function update(m) {
+  ({ owner, co, locked, muted, set } = m);
+  info = m;
+  $('roomName').textContent = m.name;
+  if (mic && muted.includes(myId)) { mic.getAudioTracks()[0].enabled = false; $('mic').textContent = 'Mic off'; $('mic').className = ''; }
+  if (screenStream && !may('share')) stopShare();
+  ownerView();
+  showStage();
+}
+function ownerPanel() {
+  const boss = owner === myId;
+  $('members').replaceChildren(...[...peers].map(([id, p]) => {
+    const row = el('div', '', 'row'), theirs = id === owner || co.includes(id);
+    row.append(el('span', p.name, 'grow'));
+    const button = (text, msg) => { const b = el('button', text); b.type = 'button'; b.onclick = () => out({ ...msg, id }); row.append(b); };
+    const safe = id === owner || /^★★★ /.test(p.name) || (!boss && theirs);
+    if (!safe) {
+      button(muted.includes(id) ? 'Unmute' : 'Mute', { type: 'mute', on: !muted.includes(id) });
+      if (p.sharing) button('Stop share', { type: 'stopshare' });
+      button('Remove', { type: 'kick' });
+      button('Ban', { type: 'ban' });
+    }
+    if (boss && !/^★★★ /.test(p.name)) button(co.includes(id) ? 'Remove co-owner' : 'Make co-owner', { type: 'appoint', on: !co.includes(id) });
+    return row;
+  }));
+  if (!peers.size) $('members').append(el('p', 'No one else is here yet.', 'muted'));
+  $('setChat').value = set.chat;
+  $('setShare').value = set.share;
+  $('setYt').value = set.yt;
+  $('unban').hidden = !info.banned;
+  $('stopPhone').hidden = !live;
+  $('edit').hidden = !boss;
+}
+$('manage').onclick = () => {
+  ownerPanel();
+  $('editName').value = info.name;
+  $('editCategory').value = info.category;
+  $('editMax').value = info.max;
+  $('panel').showModal();
+};
+$('panelClose').onclick = () => $('panel').close();
+for (const [box, key] of [['setChat', 'chat'], ['setShare', 'share'], ['setYt', 'yt']]) $(box).onchange = () => out({ type: 'set', key, value: $(box).value });
+$('stopPhone').onclick = () => out({ type: 'stopshare', id: 'phone' });
+$('unban').onclick = () => out({ type: 'unban' });
+$('edit').onsubmit = e => {
+  e.preventDefault();
+  out({ type: 'edit', name: $('editName').value, category: $('editCategory').value, max: $('editMax').value });
+  $('panel').close();
+};
 function ownerView() {
-  const mine = owner === myId || co.includes(myId);
+  const mine = manager();
+  $('manage').hidden = !mine;
+  $('log').classList.toggle('mod', mine);
+  if (!mine) $('panel').close();
+  else if ($('panel').open) ownerPanel();
   $('lock').hidden = !mine;
   $('lock').textContent = locked ? 'Unlock group' : 'Lock group';
   if (!mine || !locked) $('requests').replaceChildren();
@@ -306,6 +382,7 @@ function people() {
   const all = [[myId, 'You'], ...[...peers].map(([id, p]) => [id, p.name])];
   if (live) all.push(['phone', 'Phone screen']);
   if (videoOwner() === 'video') all.push(['video', 'YouTube']);
+  if ($('panel').open) ownerPanel(); // keep the member list current
   $('people').replaceChildren(...all.map(([id, name]) => {
     const show = hasShow(id);
     const tile = el('button', '', 'tile' + (id === watching ? ' watching' : ''));
@@ -328,7 +405,7 @@ function watch(id) {
 
 // A tap anywhere except the screen, the profiles or Full screen stops watching.
 document.addEventListener('click', e => {
-  if (watching && !e.target.closest('#ytbox, #stage, #people, #full')) watch(null);
+  if (watching && !e.target.closest('#ytbox, #stage, #people, #full, #manage, #panel, #log button')) watch(null);
 }, true);
 
 function showStage() {
@@ -343,20 +420,35 @@ function showStage() {
   $('idle').hidden = true;
   $('stage').hidden = !stream && !phone;
   const showVideo = !!watching && watching === videoOwner();
-  $('ytbox').hidden = $('ytclose').hidden = !showVideo;
-  for (const [id, p] of peers) for (const a of p.audios) if (a.screen) a.muted = id !== watching;
+  $('ytbox').hidden = !showVideo;
+  $('ytclose').hidden = !showVideo || !may('yt');
+  $('ytform').hidden = !may('yt');
+  if (!may('yt')) $('results').hidden = true;
+  $('share').hidden = !navigator.mediaDevices?.getDisplayMedia || !may('share');
+  for (const [id, p] of peers) for (const a of p.audios) a.muted = a.screen ? id !== watching : muted.includes(id);
   $('hint').hidden = !!watching || !(live || yt || screenStream || [...peers.values()].some(p => p.sharing));
   people();
 }
 
-function say(name, text, picture) {
+function say(name, text, picture, msg) {
   const line = document.createElement('div');
   if (picture) line.append(photo(picture));
   line.append(el('b', name + ': '), document.createTextNode(text));
+  if (msg) {
+    line.id = 'msg-' + msg;
+    const del = el('button', 'Delete');
+    del.type = 'button';
+    del.onclick = () => out({ type: 'delete', msg });
+    line.append(el('br', ''), del);
+  }
   $('log').append(line);
   $('log').scrollTop = $('log').scrollHeight;
 }
 
+function showCode(code) {
+  $('code').textContent = code.replace(/(\d{3})(?=\d)/g, '$1 ');
+  $('code').parentElement.hidden = !code;
+}
 async function onMessage(e) {
   if (typeof e.data !== 'string') return media(e.data);
   const m = JSON.parse(e.data);
@@ -366,7 +458,11 @@ async function onMessage(e) {
     $('note').replaceChildren(el('div', 'Waiting for the owner to accept you...'), cancel);
     return;
   }
-  if (m.type === 'owner') { owner = m.owner; co = m.co; locked = m.locked; ownerView(); }
+  if (m.type === 'owner') update(m);
+  else if (m.type === 'code') showCode(m.code);
+  else if (m.type === 'stopshare') stopShare();
+  else if (m.type === 'delete') document.getElementById('msg-' + m.msg)?.remove();
+  else if (m.type === 'notice') say('Watchpair', m.text);
   else if (m.type === 'request') addRequest(m);
   else if (m.type === 'cancel') document.getElementById('req-' + m.id)?.remove();
   else if (m.type === 'welcome') {
@@ -374,13 +470,11 @@ async function onMessage(e) {
     $('room').hidden = false;
     $('note').textContent = '';
     history.replaceState(null, '', '?room=' + roomId);
-    owner = m.owner; co = m.co; locked = m.locked; ownerView();
     myId = m.id; ice = m.ice; live = m.live;
-    $('roomName').textContent = m.room;
-    $('code').textContent = m.code.replace(/(\d{3})(?=\d)/g, '$1 ');
+    showCode(m.code);
     for (const u of m.users) peer(u.id, u.name).picture = u.picture;
     setVideo(m.yt);
-    people(); showStage();
+    update(m);
   } else if (m.type === 'join') {
     Object.assign(peer(m.id, m.name), { name: m.name, picture: m.picture }); people();
     if (screenStream) out({ type: 'state', sharing: true });
@@ -390,7 +484,7 @@ async function onMessage(e) {
   else if (m.type === 'state') { peer(m.id).sharing = m.sharing; showStage(); }
   else if (m.type === 'phone') { live = m.live; showStage(); }
   else if (m.type === 'yt') setVideo(m.yt);
-  else if (m.type === 'chat') say(m.name, m.text, m.picture);
+  else if (m.type === 'chat') say(m.name, m.text, m.picture, m.msg);
 }
 
 async function media(data) { // frames and sound from the Android app
@@ -421,6 +515,7 @@ async function media(data) { // frames and sound from the Android app
 
 let asking = false;
 $('mic').onclick = async () => {
+  if (muted.includes(myId)) { say('Watchpair', 'The owner muted you.'); return; }
   if (mic) {
     const t = mic.getAudioTracks()[0];
     t.enabled = !t.enabled;
@@ -432,6 +527,7 @@ $('mic').onclick = async () => {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       if (roomId !== room) return stream.getTracks().forEach(t => t.stop());
       mic = stream;
+      mic.getAudioTracks()[0].enabled = !muted.includes(myId);
       for (const p of peers.values()) mic.getTracks().forEach(t => p.pc.addTrack(t, mic));
       $('note').textContent = '';
     } catch {
