@@ -53,7 +53,7 @@ h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(
 .tile img~small{position:absolute;top:6px;left:6px;margin:0;padding:3px 8px;border-radius:8px;background:#000a}
 .tile .role{display:block;font-style:normal;font-size:12px;color:var(--accent)}
 #log button{display:none;font-size:11px;padding:2px 8px;margin-top:4px}#log.mod button{display:inline-block}
-.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:8px;margin-right:5px;color:#111;vertical-align:middle}
+.badge{display:inline-block;white-space:nowrap;overflow-wrap:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:8px;margin-right:5px;color:#111;vertical-align:middle}
 .t1{--m:#cd7f32}.t2{--m:#c0c8d0}.t3{--m:#ffc93c}.badge{background:var(--m)}
 .plan.t1,.plan.t2,.plan.t3{border-color:var(--m);color:var(--m)}.plan.on{background:var(--m);color:#111}
 #cards{grid-template-columns:repeat(auto-fill,minmax(min(var(--w,300px),100%),1fr))}
@@ -68,6 +68,32 @@ h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(
 .face small{font-size:calc(var(--a)*.1);min-font-size:8px}.face.empty{border:2px dashed #4a5a63}
 .card .join{align-self:center;border:2px dashed #4a5a63;background:none;color:#2f95ff;border-radius:8px;padding:10px 22px;font-size:16px}
 .join svg{width:18px;height:18px;vertical-align:-3px;margin-right:10px;fill:#52c41a}.card .join:disabled{color:#7d878e}
+/* animated rings for Bronze (1), Silver (2) and Gold (3) on the home page */
+.seats{padding:18px 10px;gap:30px 30px}
+.ring{position:relative;width:var(--a);height:var(--a);margin-bottom:20px;isolation:isolate}
+.ring .face{margin:0}
+.ring::before,.ring::after,.orbit,.shine{content:'';position:absolute;border-radius:50%;pointer-events:none}
+.ring::before,.orbit{-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.ring::before{inset:-7px;padding:5px;background:var(--metal);animation:spin var(--speed) linear infinite}
+.ring::after{inset:-7px;z-index:-1;animation:blaze var(--pulse) ease-in-out infinite;box-shadow:0 0 12px 3px var(--glow)}
+.orbit{inset:-12px;padding:2px;background:var(--trail);animation:spin var(--back) linear infinite reverse}
+.shine{inset:0;overflow:hidden;background:linear-gradient(115deg,transparent 40%,#fffc 50%,transparent 60%) 150% 0/260% 100% no-repeat;animation:sweep 2.8s ease-in-out infinite}
+.spark{position:absolute;inset:-14px;pointer-events:none;animation:spin 6s linear infinite}
+.spark i{position:absolute;color:var(--star);font-style:normal;font-size:13px;line-height:1;text-shadow:0 0 6px var(--glow),0 0 10px var(--glow);animation:twinkle 1.2s ease-in-out infinite}
+.spark i:nth-child(1){top:0;left:44%}.spark i:nth-child(2){bottom:0;left:44%;animation-delay:.6s}.spark i:nth-child(3){top:44%;left:0;animation-delay:.3s}
+.spark i:nth-child(4){top:44%;right:0;animation-delay:.9s}.spark i:nth-child(5){top:12%;right:10%;font-size:17px;animation-delay:.45s}.spark i:nth-child(6){bottom:12%;left:10%;font-size:17px;animation-delay:.75s}
+/* one design for all three: only colour, thickness and aura strength differ */
+.r1{--metal:conic-gradient(#4a2308,#cd7f32,#ffd9b0,#cd7f32,#4a2308,#e8964a,#fff0df,#8a4a1c,#4a2308);--trail:conic-gradient(transparent,#ffb877 18%,#fff 22%,transparent 23%,transparent 50%,#ffb877 68%,#fff 72%,transparent 73%);--glow:#e0863a;--star:#ffd0a1;--speed:2.6s;--back:3s;--pulse:2.2s;--aura:10px;--peak:22px}
+.r2{--metal:conic-gradient(#33414f,#aebccb,#fff,#aebccb,#33414f,#cfe6ff,#fff,#6d7f92,#33414f);--trail:conic-gradient(transparent,#b9dcff 18%,#fff 22%,transparent 23%,transparent 50%,#b9dcff 68%,#fff 72%,transparent 73%);--glow:#8cc8ff;--star:#f2f9ff;--speed:2.2s;--back:2.6s;--pulse:1.8s;--aura:16px;--peak:32px}
+.r3{--metal:conic-gradient(#7a4a00,#ffb300,#fff6b0,#ffb300,#7a4a00,#ffd000,#fffbe0,#e08a00,#7a4a00);--trail:conic-gradient(transparent,#ffd000 18%,#fff8c8 22%,transparent 23%,transparent 50%,#ffd000 68%,#fff8c8 72%,transparent 73%);--glow:#ffbb00;--star:#ffe55c;--speed:1.8s;--back:2.2s;--pulse:1.5s;--aura:20px;--peak:40px}
+.r2::before,.r3::before{inset:-8px;padding:6px}
+.r2 .orbit,.r3 .orbit{inset:-14px;padding:3px}
+.r2::after,.r3::after{inset:-9px}
+@keyframes spin{to{transform:rotate(1turn)}}
+@keyframes blaze{0%,100%{box-shadow:0 0 var(--aura) 3px var(--glow);opacity:.75}50%{box-shadow:0 0 var(--peak) calc(var(--peak)/3) var(--glow);opacity:1}}
+@keyframes twinkle{0%,100%{opacity:.25;scale:.75}50%{opacity:1;scale:1.15}}
+@keyframes sweep{0%,35%{background-position:150% 0}75%,100%{background-position:-60% 0}}
+@media(prefers-reduced-motion:reduce){.ring::before,.ring::after,.orbit,.spark,.spark i,.shine{animation:none}.shine{display:none}}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button">♥ Support / VIP</button></div>
@@ -189,6 +215,21 @@ function seat(u) {
     face.style.background = colours[[...plain].reduce((n, c) => n + c.codePointAt(0), 0) % colours.length];
     if (!u.verified) face.append(el('small', 'UNVERIFIED'));
     box.append(face);
+  }
+  const level = (u.name.match(/^★*/) || [''])[0].length;
+  if (level) {
+    const ring = el('div', '', 'ring r' + level);
+    ring.append(box.firstChild);
+    const layer = name => {
+      const part = el('div', '', name);
+      part.setAttribute('aria-hidden', 'true');
+      ring.append(part);
+      return part;
+    };
+    layer('orbit');
+    layer('shine');
+    layer('spark').append(...Array.from({ length: 2 }, () => el('i', '✦')));
+    box.append(ring);
   }
   box.append(named(u.name));
   return box;
