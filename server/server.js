@@ -16,6 +16,15 @@ const video = v => v && { video: v.video, by: v.by, playing: v.playing,
 
 const rooms = new Map(); // id -> { id, name, category, max, code, users: Map, phone, timer }
 const lobby = new Set();
+// Follows are kept in memory, keyed by public ID, and reset when the server restarts.
+const follows = new Map(); // follower -> Set of followed
+const publicId = key => createHash('sha256').update(key).digest('base64url').replace(/[-_]/g, '').slice(0, 12).toUpperCase();
+function social(uid) {
+  const mine = [...(follows.get(uid) || [])];
+  const followers = [...follows].filter(([, set]) => set.has(uid)).map(([id]) => id);
+  return { type: 'social', followers: followers.length, following: mine.length,
+    friends: mine.filter(id => followers.includes(id)).length, list: mine };
+}
 
 const clean = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -208,7 +217,7 @@ function ownerChanged(room) {
 function admit(room, id, user) {
   room.pending.delete(id);
   if (room.users.size >= room.max) return user.ws.close(4005, 'This group is full.');
-  const others = [...room.users].map(([i, u]) => ({ id: i, name: u.name, picture: u.picture }));
+  const others = [...room.users].map(([i, u]) => ({ id: i, name: u.name, picture: u.picture, uid: u.uid, signed: u.signed }));
   // 3 stars take over, unless the owner already has 3 stars: then they are co-owner
   const takeOver = !room.owner || (user.level === 3 && room.users.get(room.owner).level < 3);
   room.users.set(id, user);
@@ -216,10 +225,11 @@ function admit(room, id, user) {
   user.muted = user.level < 3 && keys(user).some(k => room.muted.has(k));
   user.co = keys(user).some(k => room.appointed.has(k));
   if (takeOver) room.owner = id;
-  send(user.ws, { type: 'welcome', id, ice, signedIn: user.signed, pass: user.pass, code: may(room, id, 'share') ? room.code : '', live: !!room.phone,
+  send(user.ws, { type: 'welcome', id, ice, signedIn: user.signed, uid: user.uid, pass: user.pass, code: may(room, id, 'share') ? room.code : '', live: !!room.phone,
     yt: video(room.yt), users: others, ...details(room) });
+  send(user.ws, social(user.uid));
   clearTimeout(room.timer);
-  toRoom(room, { type: 'join', id, name: user.name, picture: user.picture }, user.ws);
+  toRoom(room, { type: 'join', id, name: user.name, picture: user.picture, uid: user.uid, signed: user.signed }, user.ws);
   if (takeOver || manages(room, id) || user.muted) ownerChanged(room);
   tellOwner(room, { type: 'cancel', id });
   updateLobby();
@@ -318,7 +328,8 @@ wss.on('connection', (ws, req) => {
     if (level) name = '★'.repeat(level) + ' ' + name;
     if (verified || level) name += ' ✔'; // any active plan counts; lifetime needs a paid code
     const device = clean(q.get('device'), 60);
-    const user = { ws, name, level, pass: verified ? pass : '', signed: !!login, picture: login?.p || '', device: device && 'd:' + device, sub: login?.s ? 'g:' + login.s : '' };
+    const uid = publicId(login?.s ? 'g:' + login.s : 'd:' + (device || id));
+    const user = { ws, name, level, uid, pass: verified ? pass : '', signed: !!login, picture: login?.p || '', device: device && 'd:' + device, sub: login?.s ? 'g:' + login.s : '' };
     if (level < 3 && keys(user).some(k => room.banned.has(k))) return ws.close(4011, 'You are banned from this group.');
     ws.on('message', data => {
       const m = parse(data);
@@ -352,7 +363,15 @@ wss.on('connection', (ws, req) => {
       } else if (m.type === 'state') {
         if (m.sharing && !may(room, id, 'share')) return send(ws, { type: 'stopshare' });
         user.sharing = !!m.sharing;
-        toRoom(room, { type: 'state', id, sharing: user.sharing }, ws);
+        toRoom(room, { type: 'state', id, sharing: user.sharing,
+          screen: clean(m.screen, 80), cam: clean(m.cam, 80) }, ws);
+      } else if (m.type === 'follow') {
+        const other = [...room.users.values()].find(u => u.uid === m.uid);
+        if (!user.signed || !other?.signed || other.uid === user.uid) return;
+        if (!follows.has(user.uid)) follows.set(user.uid, new Set());
+        follows.get(user.uid)[m.on ? 'add' : 'delete'](other.uid);
+        send(ws, social(user.uid));
+        send(other.ws, social(other.uid));
       } else if (manages(room, id)) {
         moderate(room, id, m);
       }
