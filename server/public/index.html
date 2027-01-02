@@ -181,6 +181,11 @@ span.ring{display:inline-block;flex:none;vertical-align:middle;line-height:0}
 .profile .ring{margin:10px}.hello .ring{margin:8px}
 /* sparkles must not inherit avatar styles */
 .ring .spark>i{display:block!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;background:none!important;border-radius:0!important;font:normal 13px/1 system-ui!important;color:var(--star)!important}
+/* 10% tint of the sender's plan colour */
+#log .by1,.post.by1 .bubble{background:rgba(205,127,50,.1)}
+#log .by2,.post.by2 .bubble{background:rgba(192,200,208,.1)}
+#log .by3,.post.by3 .bubble{background:rgba(255,201,60,.1)}
+.post.by1 .bubble{border:1px solid rgba(205,127,50,.35)}.post.by2 .bubble{border:1px solid rgba(120,140,165,.4)}.post.by3 .bubble{border:1px solid rgba(220,160,0,.4)}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button">♥ Support / VIP</button></div>
@@ -341,7 +346,7 @@ function ringed(node, level, size) {
   if (!level) return node;
   const small = typeof size === 'number' && size < 44;
   const ring = el('span', '', 'ring r' + level + (small ? ' mini' : ''));
-  ring.style.setProperty('--a', typeof size === 'number' ? size + 'px' : size);
+  if (typeof size === 'number') ring.style.setProperty('--a', size + 'px'); // otherwise inherit the row's size
   ring.append(node);
   const layer = name => {
     const part = el('span', '', name);
@@ -369,7 +374,7 @@ function seat(u) {
     if (!u.verified && !u.name.endsWith(' ✔')) face.append(el('small', 'UNVERIFIED'));
     box.append(face);
   }
-  box.append(ringed(box.firstChild, levelOf(u.name), 'var(--a)'));
+  box.append(ringed(box.firstChild, levelOf(u.name)));
   box.append(named(u.name, false));
   return box;
 }
@@ -731,7 +736,7 @@ function say(name, text, picture, msg, kind = name === 'Watchpair' && !msg && !p
   const who = el('b', '');
   who.append(named(name), ': ');
   const level = name.match(/^★*/)[0].length; // Silver and Gold messages get an animated edge
-  if (level >= 2) line.className = 'by' + level;
+  if (level) line.className = 'by' + level; // every plan gets its colour behind the message
   line.append(who, level >= 2 ? reveal(text, level) : el('span', text, 'words'));
   if (level >= 2) line.append(orbit());
   if (msg) {
@@ -1201,6 +1206,7 @@ const avatar = (name, picture) => picture ? photo(picture) : el('i', [...name.re
 function addPost(m, fresh) {
   const post = el('div', '', 'post' + (m.by === myUid ? ' mine' : ''));
   post.id = 'post-' + m.msg;
+  if (levelOf(m.name)) post.classList.add('by' + levelOf(m.name));
   const who = el('div', '', 'who');
   who.append(ringed(avatar(m.name, m.picture), levelOf(m.name), 36), named(m.name),
     el('small', new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
