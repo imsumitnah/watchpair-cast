@@ -75,7 +75,7 @@ h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(
 .ring::before,.ring::after,.orbit,.shine{content:'';position:absolute;border-radius:50%;pointer-events:none}
 .ring::before,.orbit{-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 .ring::before{inset:-7px;padding:5px;background:var(--metal);animation:spin var(--speed) linear infinite}
-.ring::after{inset:-7px;z-index:-1;animation:blaze var(--pulse) ease-in-out infinite;box-shadow:0 0 12px 3px var(--glow)}
+.ring::after{inset:-7px;z-index:-1;animation:blaze var(--pulse) ease-in-out infinite;will-change:opacity;box-shadow:0 0 var(--peak) calc(var(--peak)/4) var(--glow)}
 .orbit{inset:-12px;padding:2px;background:var(--trail);animation:spin var(--back) linear infinite reverse}
 .shine{inset:0;overflow:hidden;background:linear-gradient(115deg,transparent 40%,#fffc 50%,transparent 60%) 150% 0/260% 100% no-repeat;animation:sweep 2.8s ease-in-out infinite}
 .spark{position:absolute;inset:-14px;pointer-events:none;animation:spin 6s linear infinite}
@@ -90,7 +90,7 @@ h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(
 .r2 .orbit,.r3 .orbit{inset:-14px;padding:3px}
 .r2::after,.r3::after{inset:-9px}
 @keyframes spin{to{transform:rotate(1turn)}}
-@keyframes blaze{0%,100%{box-shadow:0 0 var(--aura) 3px var(--glow);opacity:.75}50%{box-shadow:0 0 var(--peak) calc(var(--peak)/3) var(--glow);opacity:1}}
+@keyframes blaze{0%,100%{opacity:.5}50%{opacity:1}}
 @keyframes twinkle{0%,100%{opacity:.25;scale:.75}50%{opacity:1;scale:1.15}}
 @keyframes sweep{0%,35%{background-position:150% 0}75%,100%{background-position:-60% 0}}
 @media(prefers-reduced-motion:reduce){.ring::before,.ring::after,.orbit,.spark,.spark i,.shine{animation:none}.shine{display:none}}
@@ -275,12 +275,10 @@ input,select,button{background:#ffffff99;border-color:var(--rim);box-shadow:0 2p
 button.on,#bar button.off,#newGroup,#create .go,.card .join,.paybtn,.gearbtn{background:linear-gradient(160deg,#9dbb55,#769434);border-color:#ffffff80;color:#fff;box-shadow:0 6px 16px #5d7a2640,inset 0 1px 0 #ffffff66}
 .card .join:disabled{background:#ffffff66;color:#6b6f66;box-shadow:none}
 .pill{background:#ffffffd1;box-shadow:var(--shade)}
-/* real frosting only where it shows most, so scrolling stays light */
-#bar,.pill,dialog,#create{-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
-#panel,#pay,#box,#pm,#card{background:#f8f9f5d6;border:1px solid var(--rim)}
-#createBox{-webkit-backdrop-filter:none;backdrop-filter:none}
+/* frosted look from tint alone: live blur makes phones stutter */
+#panel,#pay,#box,#pm,#card{background:#f8f9f5;border:1px solid var(--rim)}
 #create{background:linear-gradient(180deg,#e4ecd2f2,#f7f8f3e8);border-color:var(--rim)}
-dialog::backdrop{background:#2c35184d;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+dialog::backdrop{background:#2c351880}
 /* smooth movement */
 button,a,input,select{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button,input,select,.card,.tile{transition:transform .25s var(--ease),box-shadow .25s var(--ease),background-color .25s,border-color .25s,opacity .25s}
@@ -328,6 +326,15 @@ dialog[open]{animation:pop .32s var(--ease)}dialog[open]::backdrop{animation:vei
 /* short screens, such as a phone turned sideways */
 @media(max-height:520px){#pay{--pad:8px;width:96vw;max-width:96vw;height:100dvh;max-height:100dvh;border-radius:18px}#pay h3{margin:2px 6px 8px;font-size:18px}
 .compare th,.compare td{padding:5px 4px}.pname small{display:inline;margin-left:5px}.compare tfoot th,.compare tfoot td{padding:4px 2px}.compare .plan,.compare .plan.on{min-height:32px;padding:5px 2px}#payX{top:6px;right:8px;width:30px;height:30px}}
+/* tap pop and VIP pop-up: only scale and opacity move, which stays smooth */
+button.popped:not(:disabled){animation:tap .34s cubic-bezier(.34,1.56,.64,1)}
+@keyframes tap{35%{scale:.9}70%{scale:1.07}}
+.compare .plan{transition:outline-color .2s,scale .2s var(--ease)}.compare .plan.on{scale:1.03}
+#cheer{position:fixed;inset:0;margin:auto;width:min(270px,80vw);height:max-content;padding:22px 18px;border:3px solid var(--m);border-radius:28px;text-align:center;color:#1d1a12;pointer-events:none;background:linear-gradient(170deg,color-mix(in srgb,var(--m) 45%,#fff),#fff);box-shadow:0 20px 60px #0005}
+#cheer:popover-open{animation:cheer 1.6s cubic-bezier(.34,1.56,.64,1) both}
+#cheer i{display:block;font-style:normal;font-size:34px;color:color-mix(in srgb,var(--m) 65%,#222)}#cheer b{font-size:20px}
+@keyframes cheer{0%{opacity:0;scale:.6}22%,82%{opacity:1;scale:1}100%{opacity:0;scale:.95}}
+@media(prefers-reduced-motion:reduce){button.popped:not(:disabled),#cheer:popover-open{animation:none}}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button"><i class="supicon" aria-hidden="true"></i>Support / VIP</button></div>
@@ -342,6 +349,7 @@ dialog[open]{animation:pop .32s var(--ease)}dialog[open]::backdrop{animation:vei
     <button class="go">Create group</button>
   </form>
 </dialog>
+<div id="cheer" popover="manual" role="status"></div>
 <dialog id="panel">
   <h3>Room controls</h3>
   <div id="members"></div>
@@ -1856,6 +1864,25 @@ async function ringMyPic() {
 }
 
 // Support and VIP
+let cheerTimer;
+function cheer(name, level) { // a small pop-up that never blocks taps
+  const box = $('cheer');
+  box.className = 't' + level;
+  box.replaceChildren(el('i', '★'.repeat(level)), el('b', 'You are ' + name + ' VIP!'));
+  try { if (box.matches(':popover-open')) box.hidePopover(); void box.offsetWidth; box.showPopover(); } catch { return; } // reflow replays it
+  clearTimeout(cheerTimer);
+  cheerTimer = setTimeout(() => box.hidePopover(), 1600);
+}
+// every button gives a little pop when tapped
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('button');
+  if (!b) return;
+  b.classList.remove('popped');
+  void b.offsetWidth; // restart the animation on repeat taps
+  b.classList.add('popped');
+}, true);
+document.addEventListener('animationend', e => { if (e.animationName === 'tap') e.target.classList.remove('popped'); });
+
 // what each plan really unlocks: [feature, Bronze, Silver, Gold]
 const perks = [
   ['Verified tick', 1, 1, 1],
@@ -1934,15 +1961,18 @@ $('support').onclick = async () => {
     const i = await (await fetch('/vip/info')).json();
     $('codeRow').hidden = i.free;
     $('plans').replaceChildren(planTable(i, (plan, n, b) => {
-        if (googleOn && !me) {
-          $('vipMsg').textContent = 'Close this, tap "Sign in with Google", then choose your plan so your photo shows.';
+        for (const x of $('plans').querySelectorAll('.plan')) x.classList.toggle('on', x === b);
+        if (!i.free && googleOn && !me) { // a paid plan needs an account to stay yours
+          $('payBody').hidden = true;
+          $('vipMsg').textContent = 'Close this and tap "Sign in with Google" first, then buy your plan.';
+          $('vipMsg').scrollIntoView({ block: 'nearest' });
           return;
         }
-        for (const x of $('plans').querySelectorAll('.plan')) x.classList.toggle('on', x === b);
         if (i.free) {
           try { localStorage.setItem('plan', n + 1); } catch {}
           ringMyPic();
-          $('vipMsg').textContent = plan.name + ' is active. You are VIP!' + rejoin();
+          $('vipMsg').textContent = plan.name + ' is active. You are VIP!' + (googleOn && !me ? ' Sign in with Google to show your photo.' : '') + rejoin();
+          cheer(plan.name, n + 1);
           $('vipMsg').scrollIntoView({ block: 'nearest' });
           return;
         }
