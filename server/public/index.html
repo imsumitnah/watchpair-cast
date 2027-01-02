@@ -299,6 +299,38 @@ dialog[open]{animation:pop .32s var(--ease)}dialog[open]::backdrop{animation:vei
 .btns button,button.link,.tile small,.tile .role,#log b,#tabs button.active{color:#4d661b}
 .btns button{border-color:#7d9c3a;font-weight:600}
 .tile video~.role,.tile img~.role,.tile video~small,.tile img~small,.tile video~span .role,.tile video~span small{color:#e4f3bd}
+/* one card for each VIP plan */
+#pay{width:min(400px,95vw);max-height:90dvh;border-radius:30px}
+#pay h3{margin:4px 0 14px;font-size:22px}
+#payX{position:absolute;top:12px;right:12px;width:36px;height:36px;padding:0;border-radius:50%}
+.vcard{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:16px;padding:18px 16px 16px;border-radius:28px;border:2px solid var(--m);background:linear-gradient(170deg,color-mix(in srgb,var(--m) 30%,#fff),#ffffffc7 60%);box-shadow:0 10px 26px color-mix(in srgb,var(--m) 35%,transparent)}
+.vcard .face{width:var(--a,56px);height:var(--a,56px);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0;font:700 13px system-ui;letter-spacing:-1px;color:#fff;background:color-mix(in srgb,var(--m) 70%,#3a2a10)}
+.vcard .ring{margin:6px 0 8px}
+.vcard h4{margin:0;font-size:22px;letter-spacing:-.4px}.vcard .price{font-weight:700;color:var(--muted)}
+.vcard ul{list-style:none;margin:6px 0 10px;padding:0;align-self:stretch;line-height:1.35}
+.vcard li{position:relative;padding:5px 0 5px 26px}.vcard li::before{content:'✓';position:absolute;left:4px;font-weight:800;color:color-mix(in srgb,var(--m) 55%,#222)}
+.vcard .plan,.vcard .plan.on{display:block;width:100%;margin:0;text-align:center;font-weight:800;font-size:16px;padding:12px;color:#1d1a12;border-color:#ffffffb3;background:linear-gradient(160deg,color-mix(in srgb,var(--m) 55%,#fff),var(--m))}
+.vcard .plan.on{outline:3px solid #262824}.vcard .plan.on::after{content:' ✓'}
+/* supporter looks */
+.seat .dress{position:relative;display:block;margin-bottom:12px;line-height:0}.seat .dress>.face,.seat .dress>.ring{margin-bottom:0}
+.seat .dress>.face{box-shadow:0 0 0 4px #f6f7f2,0 0 0 5px #fff,0 4px 10px 4px #0000001a}
+.dress i{font-style:normal;line-height:1}
+.dress>.deco{position:absolute;z-index:4;left:-8px;top:-10px;font-size:20px;transform:rotate(-18deg)}
+.sbadge{display:inline-block;min-width:18px;padding:2px 3px;border-radius:10px;background:var(--m);border:1.500px solid #fff;color:#1d1a12;font:800 10px/1.2 system-ui;font-style:normal;text-align:center}
+.dress>.sbadge{position:absolute;z-index:4;right:-6px;bottom:-4px}
+.anim-float>:first-child{animation:bob 2.6s ease-in-out infinite}.anim-pulse>:first-child{animation:beat 1.8s ease-in-out infinite}.anim-swing>:first-child{animation:swing 2.4s ease-in-out infinite}
+@keyframes bob{50%{translate:0 -6px}}@keyframes beat{50%{scale:1.09}}@keyframes swing{0%,100%{rotate:-7deg}50%{rotate:7deg}}
+.seat[class*=plate-]{border-radius:18px;padding-top:8px;background:linear-gradient(180deg,var(--plate),transparent)}
+.plate-rose{--plate:#ffc2d1}.plate-sky{--plate:#bfe3ff}.plate-mint{--plate:#bff0d4}.plate-sun{--plate:#ffe59a}.plate-violet{--plate:#dccbff}
+.tile .topmark{position:absolute;z-index:3;top:6px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;font-size:20px;pointer-events:none;white-space:nowrap}
+.topmark i{font-style:normal}.tile .topmark i.sbadge{display:inline-block;width:auto;height:auto;margin:0;font-size:10px}
+.card.look-music{background:linear-gradient(170deg,#d9d0ffcc,#ffffff80 60%)}.card.look-movie{background:linear-gradient(170deg,#ffd9b0cc,#ffffff80 60%)}
+.card.look-love{background:linear-gradient(170deg,#ffc7d8cc,#ffffff80 60%)}.card.look-nature{background:linear-gradient(170deg,#c3ecc0cc,#ffffff80 60%)}
+.gicon{flex:none;width:42px;height:42px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;font:700 18px system-ui;font-style:normal;background:var(--accent);color:#fff;border:2px solid #fff}
+.pin{font-size:11px;font-weight:700;color:#8a5a00}
+#box .opt{display:block;margin-bottom:10px;font-weight:700;font-size:13px}#box .opt input,#box .opt select{display:block;width:100%;margin-top:4px;font-weight:400}
+#box .wide{display:block;width:100%;margin-bottom:8px}#box textarea{width:100%;font:13px monospace;border-radius:12px;border:1px solid var(--line);padding:8px}
+@media(prefers-reduced-motion:reduce){.dress>*{animation:none!important}}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button"><i class="supicon" aria-hidden="true"></i>Support / VIP</button></div>
@@ -327,6 +359,7 @@ dialog[open]{animation:pop .32s var(--ease)}dialog[open]::backdrop{animation:vei
 </dialog>
 <dialog id="pay">
   <h3>Choose your VIP</h3>
+  <button type="button" id="payX" aria-label="Close">✕</button>
   <div id="plans"></div>
   <div id="payBody" hidden>
     <p><a id="upiLink" class="paybtn"></a></p>
@@ -446,7 +479,7 @@ function named(full, badge = true) {
   const verified = full.endsWith(' ✔');
   const [, stars, name] = (verified ? full.slice(0, -2) : full).match(/^(★{0,3}) ?(.*)$/s);
   const out = document.createElement('span');
-  if (stars && badge) out.append(el('span', medals[stars.length - 1], 'badge t' + stars.length));
+  if (stars && badge) out.append(el('span', medals[stars.length - 1] + ' VIP ★' + (stars.length > 1 ? '+' : ''), 'badge t' + stars.length));
   out.append(name);
   if (verified) {
     const tick = el('span', '✔', 'tick');
@@ -493,6 +526,22 @@ const doodles = [
   'M13 2L4 14h6l-1 8 9-12h-6z'
 ];
 const doodle = n => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + doodles[n % doodles.length] + '"/></svg>';
+// ---- looks that plan holders choose ----
+const decos = { crown: '👑', flower: '🌸', music: '🎧', cap: '🎓', spark: '✨' };
+const groupLooks = { music: '🎵', movie: '🎬', love: '💖', nature: '🌿' };
+let myStyle = {};
+const savedStyle = () => { try { return JSON.parse(stored('style') || '{}') || {}; } catch { return {}; } };
+const supBadge = level => el('i', level >= 2 ? '★+' : '★', 'sbadge t' + level);
+// The home page picture: animation, decoration and supporter badge.
+function dress(node, level, style = {}) {
+  const box = el('span', '', 'dress' + (level && style.anim ? ' anim-' + style.anim : ''));
+  box.append(node);
+  if (level) {
+    if (decos[style.deco]) box.append(el('i', decos[style.deco], 'deco'));
+    box.append(supBadge(level));
+  }
+  return box;
+}
 function seat(u) {
   const box = el('div', '', 'seat');
   const plain = u.name.replace(/^★+ /, '').replace(/ ✔$/, '');
@@ -506,7 +555,9 @@ function seat(u) {
     if (!u.verified && !u.name.endsWith(' ✔')) face.append(el('small', 'UNVERIFIED'));
     box.append(face);
   }
-  box.append(ringed(box.firstChild, levelOf(u.name)));
+  const level = levelOf(u.name);
+  box.append(dress(ringed(box.firstChild, level), level, u.style));
+  if (level && u.style?.plate) box.classList.add('plate-' + u.style.plate);
   box.append(named(u.name, false));
   return box;
 }
@@ -522,6 +573,7 @@ function draw() {
     const card = el('div', '', 'card' + (r.tier >= 2 ? ' by' + r.tier : '')), head = el('div', '', 'head'), title = el('div', '', 'title');
     const pill = el('div', '', 'pill');
     pill.append(el('b', r.language), ' · ' + r.level);
+    if (groupLooks[r.group]) { card.classList.add('look-' + r.group); pill.prepend(groupLooks[r.group] + ' '); }
     title.append(el('div', (r.locked ? '🔒 ' : '') + r.name, 'topic'));
     const info = el('div', r.users.length + '/' + r.max + ' people · ' + (r.locked ? 'Locked' : 'Open'), 'muted');
     info.hidden = !opened.has(r.id);
@@ -529,6 +581,12 @@ function draw() {
     gear.setAttribute('aria-label', 'Group details');
     gear.onclick = () => { opened[opened.has(r.id) ? 'delete' : 'add'](r.id); info.hidden = !opened.has(r.id); };
     head.append(title, gear);
+    if (r.pinned) title.prepend(el('div', '📌 Pinned', 'pin'));
+    if (r.icon) {
+      const picture = r.icon.picture ? photo(r.icon.picture) : el('i', [...r.icon.name][0]?.toUpperCase() || '★');
+      picture.className = 'gicon';
+      head.prepend(picture);
+    }
     const seats = el('div', '', r.users.length > 3 ? 'seats many' : 'seats');
     seats.append(...r.users.map(seat));
     for (let i = r.users.length; i < r.max; i++) { // free places
@@ -539,9 +597,11 @@ function draw() {
     }
     const full = r.users.length >= r.max;
     const join = el('button', '', 'join');
-    if (full) join.textContent = '⊘  This group is full.';
+    const canAsk = full && !!(stored('plan') || stored('vip'));
+    if (canAsk) join.textContent = '✋  Full · Ask to join';
+    else if (full) join.textContent = '⊘  This group is full.';
     else { join.innerHTML = phoneIcon; join.append(r.locked ? 'Locked · Join' : 'Join and talk now!'); }
-    join.disabled = full;
+    join.disabled = full && !canAsk;
     join.onclick = () => enter(r.id);
     card.append(pill, head, info, seats, join);
     if (!seenCards.has(r.id)) { seenCards.add(r.id); card.classList.add('enter'); }
@@ -586,7 +646,7 @@ async function enter(id) {
   micIcon(false);
   camIcon(false);
 
-  ws = new WebSocket(wsBase + 'role=user&room=' + encodeURIComponent(id) + '&name=' + encodeURIComponent($('name').value) + '&session=' + encodeURIComponent(stored('session')) + '&device=' + encodeURIComponent(deviceId()) + '&vip=' + encodeURIComponent(stored('vip')) + '&plan=' + encodeURIComponent(stored('plan')) + '&pass=' + encodeURIComponent(stored('pass')));
+  ws = new WebSocket(wsBase + 'role=user&room=' + encodeURIComponent(id) + '&name=' + encodeURIComponent($('name').value) + '&session=' + encodeURIComponent(stored('session')) + '&device=' + encodeURIComponent(deviceId()) + '&vip=' + encodeURIComponent(stored('vip')) + '&plan=' + encodeURIComponent(stored('plan')) + '&pass=' + encodeURIComponent(stored('pass')) + '&style=' + encodeURIComponent(stored('style')));
   ws.binaryType = 'arraybuffer';
   ws.onmessage = onMessage;
   ws.onclose = e => leave(e.reason || 'Disconnected. Join again.');
@@ -790,7 +850,7 @@ function addRequest(m) {
   yes.onclick = () => answer(true);
   no.onclick = () => answer(false);
   const asker = el('span', '', 'grow');
-  asker.append(named(m.name), ' wants to join');
+  asker.append(named(m.name), m.full ? ' wants to join (group is full)' : ' wants to join');
   row.append(asker, yes, no);
   $('requests').append(row);
 }
@@ -819,6 +879,13 @@ function people() {
     if (show) tile.append(el('small', id === watching ? 'Watching' : '▶ Watch'));
     tile.onclick = () => { if (show) watch(id); else watch(null); };
     if (hands.has(id)) tile.append(el('em', '✋', 'handup'));
+    const level = id === myId ? myLevel : peers.has(id) ? levelOf(name) : 0;
+    if (level) {
+      const look = (id === myId ? myStyle : peers.get(id).style) || {}, mark = el('span', '', 'topmark');
+      if (level >= 2 && decos[look.deco]) mark.append(el('i', decos[look.deco]));
+      mark.append(supBadge(level));
+      tile.append(mark);
+    }
     const wrap = el('div', '', 'wrap');
     wrap.append(tile);
     if (peers.has(id)) {
@@ -943,6 +1010,8 @@ async function onMessage(e) {
   else if (m.type === 'delete') document.getElementById('msg-' + m.msg)?.remove();
   else if (m.type === 'notice') say('Watchpair', m.text);
   else if (m.type === 'request') addRequest(m);
+  else if (m.type === 'style') { const p = peers.get(m.id); if (p) p.style = m.style; else if (m.id === myId) myStyle = m.style; people(); }
+  else if (m.type === 'followers') showFollowers(m.list);
   else if (m.type === 'cancel') document.getElementById('req-' + m.id)?.remove();
   else if (m.type === 'welcome') {
     $('lobby').hidden = true;
@@ -954,7 +1023,8 @@ async function onMessage(e) {
     if (m.pass) { try { localStorage.setItem('pass', m.pass); } catch {} }
     myTick = !!m.pass;
     if (me && !m.signedIn) expired();
-    for (const u of m.users) Object.assign(peer(u.id, u.name), { picture: u.picture, uid: u.uid, signed: u.signed });
+    myStyle = m.style || {};
+    for (const u of m.users) Object.assign(peer(u.id, u.name), { picture: u.picture, uid: u.uid, signed: u.signed, style: u.style });
     for (const u of m.users) if (u.hand) hands.add(u.id);
     myUid = m.uid;
     myLevel = m.level;
@@ -963,7 +1033,7 @@ async function onMessage(e) {
     setVideo(m.yt);
     update(m);
   } else if (m.type === 'join') {
-    Object.assign(peer(m.id, m.name), { name: m.name, picture: m.picture, uid: m.uid, signed: m.signed }); people();
+    Object.assign(peer(m.id, m.name), { name: m.name, picture: m.picture, uid: m.uid, signed: m.signed, style: m.style }); people();
     sendState();
     say('Watchpair', medalText(m.name) + ' joined', '', '', 'joinMsg');
     if (prefs.joinSound) beep(660, 880);
@@ -1380,7 +1450,7 @@ function showProfile() {
 }
 $('copyId').onclick = () => navigator.clipboard.writeText(myUid);
 $('myProfile').onclick = () => popup('My Profile',
-  el('p', 'Name: ' + myName()), el('p', 'ID: ' + myUid),
+  el('p', 'Name: ' + myName()), el('p', 'ID: ' + myUid), el('p', myLevel && myStyle.bio ? 'Status: ' + myStyle.bio : ''),
   el('p', me ? 'Signed in with Google.' : 'Guest (not signed in).'),
   el('p', myTick ? 'Verified for life ✔' : 'No lifetime verification yet.'),
   el('p', 'Followers ' + counts.followers + ' · Friends ' + counts.friends + ' · Following ' + counts.following));
@@ -1390,7 +1460,78 @@ $('switchAccount').onclick = () => {
   leave('Sign in with the other Google account, then join again.');
   window.scrollTo(0, 0);
 };
-$('supporter').onclick = () => $('support').onclick();
+$('supporter').onclick = () => {
+  if (!myLevel) return $('support').onclick();
+  const now = savedStyle();
+  const choose = (label, key, options) => {
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', label);
+    for (const [value, text] of options) select.add(new Option(text, value));
+    select.value = now[key] || '';
+    select.onchange = () => keep(key, select.value);
+    const wrap = el('label', label, 'opt');
+    wrap.append(select);
+    return wrap;
+  };
+  const keep = (key, value) => {
+    now[key] = value;
+    try { localStorage.setItem('style', JSON.stringify(now)); } catch {}
+    out({ type: 'style', style: now });
+  };
+  const button = (text, run) => { const b = el('button', text, 'wide'); b.type = 'button'; b.onclick = run; return b; };
+  const bio = document.createElement('input');
+  bio.maxLength = 100;
+  bio.value = now.bio || '';
+  bio.placeholder = 'Status or bio';
+  bio.onchange = () => keep('bio', bio.value);
+  const status = el('label', 'Status or bio', 'opt');
+  status.append(bio);
+  const words = map => [['', 'None'], ...Object.entries(map).map(([k, v]) => [k, v + ' ' + k[0].toUpperCase() + k.slice(1)])];
+  const parts = [status,
+    choose('Picture animation (home page)', 'anim', [['', 'None'], ['float', 'Float'], ['pulse', 'Pulse'], ['swing', 'Swing']]),
+    choose(myLevel >= 2 ? 'Picture decoration (home page and rooms)' : 'Picture decoration (home page)', 'deco', words(decos)),
+    choose('Profile colour (home page)', 'plate', [['', 'None'], ['rose', 'Rose'], ['sky', 'Sky'], ['mint', 'Mint'], ['sun', 'Sun'], ['violet', 'Violet']])];
+  if (myLevel >= 2) {
+    const icon = el('label', 'My picture as the group icon', 'set');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.setAttribute('role', 'switch');
+    box.checked = now.icon !== false;
+    box.onchange = () => keep('icon', box.checked);
+    icon.append(box);
+    parts.push(choose('Decorate my group', 'group', words(groupLooks)), icon);
+  }
+  parts.push(button('Manage followers', () => out({ type: 'followers' })), button('Export / import blocked list', blockedList));
+  popup('Supporter Settings', ...parts);
+};
+function showFollowers(list) {
+  const rows = list.map(f => {
+    const row = el('div', '', 'member'), remove = el('button', 'Remove');
+    remove.type = 'button';
+    remove.onclick = () => { out({ type: 'removefollower', uid: f.uid }); row.remove(); };
+    row.append(el('span', f.name.replace(/^★+ /, '').replace(/ ✔$/, ''), 'grow'), remove);
+    return row;
+  });
+  popup('Your followers', ...(rows.length ? rows : [el('p', 'No followers yet.', 'muted')]));
+}
+function blockedList() {
+  const box = document.createElement('textarea');
+  box.rows = 4;
+  box.value = [...blocked].join(' ');
+  box.setAttribute('aria-label', 'Blocked IDs');
+  const note = el('p', 'Copy this to share your list. To import, paste a list here and tap Import.', 'muted');
+  const copy = el('button', 'Copy', 'wide'), add = el('button', 'Import', 'wide');
+  copy.type = add.type = 'button';
+  copy.onclick = () => navigator.clipboard.writeText(box.value).then(() => { note.textContent = 'Copied.'; }, () => { box.select(); note.textContent = 'Select the text and copy it.'; });
+  add.onclick = () => {
+    const ids = (box.value.toUpperCase().match(/\b[A-Z0-9]{12}\b/g) || []).filter(id => id !== myUid).slice(0, 500);
+    for (const id of ids) { blocked.add(id); clearFrom(id); }
+    try { localStorage.setItem('blocked', JSON.stringify([...blocked])); } catch {}
+    showStage();
+    note.textContent = ids.length + ' IDs are on your blocked list now.';
+  };
+  popup('Blocked list', box, note, copy, add);
+}
 $('groupSet').onclick = () => {
   if (manager()) return $('manage').onclick();
   popup('Group', el('p', info.name), el('p', 'Up to ' + info.max + ' people · ' + (locked ? 'Locked' : 'Open')),
@@ -1489,6 +1630,7 @@ function drawCard() {
   idLine.append(copy);
   nameLine.append(named(p.name));
   const isBlocked = blocked.has(p.uid);
+  if (p.style?.bio) nameLine.append(el('div', p.style.bio, 'muted'));
   info.append(idLine, nameLine, row(
     act(isBlocked ? 'Unblock' : 'Block', 'block', true, () => {
       blocked[isBlocked ? 'delete' : 'add'](p.uid);
@@ -1544,10 +1686,10 @@ function drawCard() {
 function rebuild(id) {
   const old = peers.get(id);
   if (!old) return;
-  const { name, picture, uid, signed, sharing, screenId, camId } = old;
+  const { name, picture, uid, signed, style, sharing, screenId, camId } = old;
   drop(id);
   camViews.delete(id);
-  Object.assign(peer(id, name), { picture, uid, signed, sharing, screenId, camId });
+  Object.assign(peer(id, name), { picture, uid, signed, style, sharing, screenId, camId });
   showStage();
 }
 
@@ -1717,6 +1859,15 @@ async function ringMyPic() {
 }
 
 // Support and VIP
+// what each plan really unlocks (Bronze, Silver, Gold)
+const perks = [
+  ['Verified tick', 'Supporter badge on your picture', 'Bronze VIP ★ label on your name', 'Rotating bronze ring', 'Premium Chat and bronze message tint',
+    'Animate your picture on the home page', 'Decorate your picture and profile on the home page', 'Ask to join locked or full groups',
+    'Your groups stay open for an hour when empty, so you can keep several', 'Follow more than 100 people', 'Manage your followers', 'Set a status or bio', 'Export and import your blocked list'],
+  ['Everything in Bronze', 'Supporter Badge Plus and VIP ★+ label', 'Brighter silver ring', 'Join locked groups without asking', 'Chat frame with word-by-word messages',
+    'Decorate your picture inside rooms', 'Silver border on your groups', 'Decorate your group on the home page', 'Your picture as the group icon', 'New groups pinned to the top for 5 minutes'],
+  ['Everything in Silver', 'Gold ring and badge, the strongest glow', 'Join any locked group directly', 'Become owner of any room you join (co-owner if its owner is Gold too)', 'All owner powers: lock, kick, mute and more', 'Gold group border and gold typing messages']
+];
 function stored(key) { try { return localStorage.getItem(key) || ''; } catch { return ''; } }
 async function checkVip(code) {
   return (await (await fetch('/vip/check', { method: 'POST', body: JSON.stringify({ code, session: stored('session') }) })).json());
@@ -1732,18 +1883,26 @@ $('support').onclick = async () => {
     const i = await (await fetch('/vip/info')).json();
     $('codeRow').hidden = i.free;
     $('plans').replaceChildren(...i.plans.map((plan, n) => {
-      const b = el('button', plan.name + (i.free ? '' : ' · ₹' + plan.price), 'plan t' + (n + 1));
+      const card = el('div', '', 'vcard t' + (n + 1));
+      const face = el('i', '★'.repeat(n + 1), 'face');
+      const price = el('div', i.free ? 'Free for now' : '₹' + plan.price + ' / ' + i.days + ' days', 'price');
+      const list = el('ul', '');
+      for (const text of perks[n]) list.append(el('li', text));
+      if (!i.free && !n) list.append(el('li', 'Verified tick and your photo stay for life'));
+      const b = el('button', i.free ? 'Get ' + plan.name : 'Buy ' + plan.name, 'plan t' + (n + 1));
+      card.append(ringed(face, n + 1, 56), el('h4', plan.name), price, list, b);
       b.type = 'button';
       b.onclick = () => {
         if (googleOn && !me) {
           $('vipMsg').textContent = 'Close this, tap "Sign in with Google", then choose your plan so your photo shows.';
           return;
         }
-        for (const x of $('plans').children) x.classList.toggle('on', x === b);
+        for (const x of $('plans').querySelectorAll('.plan')) x.classList.toggle('on', x === b);
         if (i.free) {
           try { localStorage.setItem('plan', n + 1); } catch {}
           ringMyPic();
-          $('vipMsg').textContent = plan.name + ' is active.' + rejoin();
+          $('vipMsg').textContent = plan.name + ' is active. You are VIP!' + rejoin();
+          $('vipMsg').scrollIntoView({ block: 'nearest' });
           return;
         }
         $('payBody').hidden = false;
@@ -1751,14 +1910,15 @@ $('support').onclick = async () => {
         $('upiLink').textContent = 'Pay ₹' + plan.price + ' with a UPI app';
         $('upiLink').href = 'upi://pay?' + new URLSearchParams({ pa: i.upi, pn: i.name, am: plan.price, cu: 'INR', tn: 'Watchpair ' + plan.name }).toString().replace(/\+/g, '%20');
         $('after').textContent = 'After paying, send the transaction ID (UTR) and plan name to ' + (i.contact || 'the site owner') + ' to get your code. Rings and room powers last ' + i.days + ' days. Sign in with Google first: your photo and verified tick stay for life.';
+        $('payBody').scrollIntoView({ block: 'nearest' });
       };
-      return b;
+      return card;
     }));
-    if (i.free) $('plans').children[stored('plan') - 1]?.classList.add('on');
+    if (i.free) $('plans').querySelectorAll('.plan')[stored('plan') - 1]?.classList.add('on');
     else if (stored('vip')) { const { until } = await checkVip(stored('vip')); $('vipMsg').textContent = until ? vipText(until) : 'Your VIP code has expired.'; }
   } catch { $('vipMsg').textContent = 'Could not load. Try again.'; }
 };
-$('payClose').onclick = () => $('pay').close();
+$('payClose').onclick = $('payX').onclick = () => $('pay').close();
 $('upiCopy').onclick = () => navigator.clipboard.writeText($('upiId').textContent);
 $('redeem').onclick = async () => {
   const code = $('vipCode').value.trim();
