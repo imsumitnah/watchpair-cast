@@ -16,6 +16,7 @@ const video = v => v && { video: v.video, by: v.by, playing: v.playing,
 
 const rooms = new Map(); // id -> { id, name, category, max, code, users: Map, phone, timer }
 const lobby = new Set();
+const reports = []; // newest last, kept until the server restarts
 // Follows are kept in memory, keyed by public ID, and reset when the server restarts.
 const follows = new Map(); // follower -> Set of followed
 const publicId = key => createHash('sha256').update(key).digest('base64url').replace(/[-_]/g, '').slice(0, 12).toUpperCase();
@@ -122,10 +123,11 @@ function vip(req, url, res) {
       const until = vipUntil(m.code);
       return reply(200, { until, tier: codeTier(m.code), pass: until ? passFor(session(m.session)?.s) : '' });
     }
-    if (url.pathname !== '/vip/new') return reply(404, {});
+    if (url.pathname !== '/vip/new' && url.pathname !== '/vip/reports') return reply(404, {});
     if (secret.length < 12) return reply(503, { error: 'Set VIP_SECRET (12+ characters) in Render.' });
     if (wrong >= 10) return reply(429, { error: 'Too many wrong tries. Wait 10 minutes.' });
     if (!same(String(m.key || ''), secret)) { wrong++; return reply(403, { error: 'Wrong secret.' }); }
+    if (url.pathname === '/vip/reports') return reply(200, { reports });
     const days = 30; // plans are bought month by month
     const body = (Math.ceil(Date.now() / 86400000) + days).toString(36) + '-' + (tier(m.tier) || 1) + randomBytes(3).toString('hex');
     reply(200, { code: body + '-' + sign(body) });
@@ -137,9 +139,12 @@ const admin = `<!doctype html><meta name="viewport" content="width=device-width,
 <p>Check that the money arrived in your bank or UPI app first.</p>
 <form><input type="password" id="key" placeholder="VIP secret" required> <select id="tier"><option value="1">Bronze</option><option value="2">Silver</option><option value="3">Gold</option></select> (30 days)
 <button>Make code</button></form><p id="out" style="font:20px monospace;word-break:break-all"></p>
+<button type="button" id="see">View reports</button><pre id="list" style="white-space:pre-wrap"></pre>
 <script>document.querySelector('form').onsubmit=async e=>{e.preventDefault();
 const r=await (await fetch('/vip/new',{method:'POST',body:JSON.stringify({key:key.value,tier:tier.value})})).json();
-out.textContent=r.code||r.error}</script>`;
+out.textContent=r.code||r.error}
+see.onclick=async()=>{const r=await (await fetch('/vip/reports',{method:'POST',body:JSON.stringify({key:key.value})})).json();
+list.textContent=r.error||r.reports.map(x=>x.at+' | '+x.room+'\\n'+x.by+' reported '+x.about+': '+x.reason).reverse().join('\\n\\n')||'No reports.'}</script>`;
 
 const manages = (room, id) => { const u = room.users.get(id); return !!u && (room.owner === id || u.level === 3 || u.co); };
 const coOwners = room => [...room.users.keys()].filter(i => i !== room.owner && manages(room, i));
@@ -150,7 +155,7 @@ const canModerate = (room, by, to) => by !== to && room.users.has(to) && to !== 
   room.users.get(to).level < 3 && manages(room, by) && (room.owner === by || !manages(room, to));
 const details = room => ({ owner: room.owner, co: coOwners(room), locked: room.locked, set: room.set,
   muted: [...room.users].filter(([, u]) => u.muted).map(([i]) => i),
-  name: room.name, category: room.category, max: room.max, banned: room.banned.size });
+  name: room.name, category: room.category, max: room.max });
 const newCode = () => {
   let code;
   do code = String(randomInt(100000000, 1000000000)); while ([...rooms.values()].some(r => r.code === code));
@@ -171,12 +176,12 @@ function moderate(room, id, m) {
   };
   if (m.type === 'kick' || m.type === 'ban') {
     if (!canModerate(room, id, m.id)) return;
-    if (m.type === 'ban') for (const k of keys(target)) room.banned.add(k);
-    target.ws.close(4010, m.type === 'ban' ? 'You were banned from this group.' : 'You were removed from this group.');
-    if (m.type === 'ban') ownerChanged(room);
-    return;
+    // A kicked person stays out until the owner or a co-owner takes them off the list.
+    room.kicked.set(target.uid, { name: target.name, keys: keys(target) });
+    target.ws.close(4010, 'You were kicked from this group.');
+    return ownerChanged(room);
   }
-  if (m.type === 'unban') room.banned.clear();
+  if (m.type === 'unkick') room.kicked.delete(String(m.uid));
   else if (m.type === 'mute') {
     if (!canModerate(room, id, m.id)) return;
     target.muted = !!m.on;
@@ -210,6 +215,7 @@ function moderate(room, id, m) {
 const tellOwner = (room, msg) => { for (const [i, u] of room.users) if (manages(room, i)) send(u.ws, msg); };
 function ownerChanged(room) {
   toRoom(room, { type: 'owner', ...details(room) });
+  tellOwner(room, { type: 'kicklist', list: [...room.kicked].map(([uid, x]) => ({ uid, name: x.name })) });
   for (const [i, u] of room.users) send(u.ws, { type: 'code', code: may(room, i, 'share') ? room.code : '' });
   for (const [id, p] of room.pending) tellOwner(room, { type: 'request', id, name: p.name });
 }
@@ -217,7 +223,7 @@ function ownerChanged(room) {
 function admit(room, id, user) {
   room.pending.delete(id);
   if (room.users.size >= room.max) return user.ws.close(4005, 'This group is full.');
-  const others = [...room.users].map(([i, u]) => ({ id: i, name: u.name, picture: u.picture, uid: u.uid, signed: u.signed }));
+  const others = [...room.users].map(([i, u]) => ({ id: i, name: u.name, picture: u.picture, uid: u.uid, signed: u.signed, hand: !!u.hand }));
   // 3 stars take over, unless the owner already has 3 stars: then they are co-owner
   const takeOver = !room.owner || (user.level === 3 && room.users.get(room.owner).level < 3);
   room.users.set(id, user);
@@ -330,7 +336,9 @@ wss.on('connection', (ws, req) => {
     const device = clean(q.get('device'), 60);
     const uid = publicId(login?.s ? 'g:' + login.s : 'd:' + (device || id));
     const user = { ws, name, level, uid, pass: verified ? pass : '', signed: !!login, picture: login?.p || '', device: device && 'd:' + device, sub: login?.s ? 'g:' + login.s : '' };
-    if (level < 3 && keys(user).some(k => room.banned.has(k))) return ws.close(4011, 'You are banned from this group.');
+    if (level < 3 && [...room.kicked.values()].some(x => x.keys.some(k => keys(user).includes(k)))) {
+      return ws.close(4011, 'You were kicked. Ask the owner to remove you from the kick list.');
+    }
     ws.on('message', data => {
       const m = parse(data);
       if (!room.users.has(id)) return; // still waiting for the owner
@@ -364,6 +372,33 @@ wss.on('connection', (ws, req) => {
         if (i < 0 || user.level < 1 || (room.lounge[i].by !== user.uid && !manages(room, id))) return;
         room.lounge.splice(i, 1);
         for (const u of room.users.values()) if (u.level >= 1) send(u.ws, { type: 'pdelete', msg: m.msg });
+      } else if (m.type === 'pm' && clean(m.text, 500)) {
+        const other = room.users.get(m.to);
+        if (!other || m.to === id || Date.now() - (user.lastPm || 0) < 500) return;
+        user.lastPm = Date.now();
+        const text = clean(m.text, 500);
+        send(other.ws, { type: 'pm', with: id, name: user.name, text, mine: false });
+        send(ws, { type: 'pm', with: m.to, name: user.name, text, mine: true });
+      } else if (m.type === 'report') {
+        const other = room.users.get(m.id);
+        if (!other || m.id === id || Date.now() - (user.lastReport || 0) < 10000) return;
+        user.lastReport = Date.now();
+        reports.push({ at: new Date().toISOString(), room: room.name, by: user.name + ' (' + user.uid + ')',
+          about: other.name + ' (' + other.uid + ')', reason: clean(m.reason, 200) || 'No reason given' });
+        if (reports.length > 200) reports.shift();
+        tellOwner(room, { type: 'notice', text: user.name + ' reported ' + other.name + '.' });
+      } else if (m.type === 'clearchat' && manages(room, id)) {
+        const uid = String(m.uid);
+        room.lounge = room.lounge.filter(p => p.by !== uid);
+        toRoom(room, { type: 'clearchat', uid });
+      } else if (m.type === 'hand' || (m.type === 'lowerhand' && manages(room, id))) {
+        const who = m.type === 'hand' ? id : m.id, other = room.users.get(who);
+        if (!other) return;
+        other.hand = m.type === 'hand' && !!m.up;
+        toRoom(room, { type: 'hand', id: who, up: other.hand });
+      } else if (m.type === 'transfer' && room.owner === id && m.id !== id && room.users.has(m.id)) {
+        room.owner = m.id;
+        ownerChanged(room);
       } else if (m.type === 'chat' && clean(m.text, 500)) {
         const boss = manages(room, id);
         if (!boss && room.set.chat === 'off') return send(ws, { type: 'notice', text: 'Chat is turned off.' });
@@ -371,7 +406,7 @@ wss.on('connection', (ws, req) => {
           return send(ws, { type: 'notice', text: 'Slow mode: wait 10 seconds between messages.' });
         }
         user.lastChat = Date.now();
-        toRoom(room, { type: 'chat', msg: randomUUID(), name: user.name, picture: user.picture, text: clean(m.text, 500) });
+        toRoom(room, { type: 'chat', msg: randomUUID(), by: user.uid, name: user.name, picture: user.picture, text: clean(m.text, 500) });
       } else if (m.type === 'yt') {
         if (!may(room, id, 'yt')) return send(ws, { type: 'yt', yt: video(room.yt) });
         if (m.video && !/^[\w-]{11}$/.test(m.video)) return;
@@ -433,7 +468,7 @@ wss.on('connection', (ws, req) => {
       language: clean(m.language, 20) || 'English', level: clean(m.level, 20) || 'Any Level', category: clean(m.category, 20) || 'Other',
       max: Math.min(8, Math.max(2, parseInt(m.max, 10) || 8)), code, users: new Map(), phone: null,
       owner: null, locked: false, pending: new Map(), lounge: [],
-      set: { chat: 'on', share: 'all', yt: 'all' }, banned: new Set(), muted: new Set(), appointed: new Set() };
+      set: { chat: 'on', share: 'all', yt: 'all' }, kicked: new Map(), muted: new Set(), appointed: new Set() };
     rooms.set(room.id, room);
     expire(room);
     send(ws, { type: 'created', id: room.id });
