@@ -225,7 +225,7 @@ function admit(room, id, user) {
   user.muted = user.level < 3 && keys(user).some(k => room.muted.has(k));
   user.co = keys(user).some(k => room.appointed.has(k));
   if (takeOver) room.owner = id;
-  send(user.ws, { type: 'welcome', id, ice, signedIn: user.signed, uid: user.uid, pass: user.pass, code: may(room, id, 'share') ? room.code : '', live: !!room.phone,
+  send(user.ws, { type: 'welcome', id, ice, signedIn: user.signed, uid: user.uid, level: user.level, lounge: user.level >= 1 ? room.lounge : [], pass: user.pass, code: may(room, id, 'share') ? room.code : '', live: !!room.phone,
     yt: video(room.yt), users: others, ...details(room) });
   send(user.ws, social(user.uid));
   clearTimeout(room.timer);
@@ -347,6 +347,23 @@ wss.on('connection', (ws, req) => {
       } else if (m.type === 'signal') {
         const to = room.users.get(m.to);
         if (to) send(to.ws, { type: 'signal', from: id, data: m.data });
+      } else if (m.type === 'pchat' && clean(m.text, 500)) { // Premium Chat: plan holders only
+        const boss = manages(room, id);
+        if (user.level < 1) return;
+        const refuse = text => send(ws, { type: 'pnotice', text });
+        if (!boss && room.set.chat === 'off') return refuse('Chat is turned off by the owner.');
+        const wait = room.set.chat === 'slow' && !boss ? 10000 : 500;
+        if (Date.now() - user.lastPremium < wait) return refuse('Wait a moment before sending again.');
+        user.lastPremium = Date.now();
+        const post = { msg: randomUUID(), by: user.uid, name: user.name, picture: user.picture, text: clean(m.text, 500), at: Date.now() };
+        room.lounge.push(post);
+        if (room.lounge.length > 50) room.lounge.shift();
+        for (const u of room.users.values()) if (u.level >= 1) send(u.ws, { type: 'pchat', ...post });
+      } else if (m.type === 'pdelete') {
+        const i = room.lounge.findIndex(p => p.msg === m.msg);
+        if (i < 0 || user.level < 1 || (room.lounge[i].by !== user.uid && !manages(room, id))) return;
+        room.lounge.splice(i, 1);
+        for (const u of room.users.values()) if (u.level >= 1) send(u.ws, { type: 'pdelete', msg: m.msg });
       } else if (m.type === 'chat' && clean(m.text, 500)) {
         const boss = manages(room, id);
         if (!boss && room.set.chat === 'off') return send(ws, { type: 'notice', text: 'Chat is turned off.' });
@@ -415,7 +432,7 @@ wss.on('connection', (ws, req) => {
     const room = { id: randomUUID().slice(0, 8), name: clean(m.name, 40),
       language: clean(m.language, 20) || 'English', level: clean(m.level, 20) || 'Any Level', category: clean(m.category, 20) || 'Other',
       max: Math.min(8, Math.max(2, parseInt(m.max, 10) || 8)), code, users: new Map(), phone: null,
-      owner: null, locked: false, pending: new Map(),
+      owner: null, locked: false, pending: new Map(), lounge: [],
       set: { chat: 'on', share: 'all', yt: 'all' }, banned: new Set(), muted: new Set(), appointed: new Set() };
     rooms.set(room.id, room);
     expire(room);
