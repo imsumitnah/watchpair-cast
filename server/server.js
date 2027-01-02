@@ -27,11 +27,24 @@ function social(uid) {
     friends: mine.filter(id => followers.includes(id)).length, list: mine };
 }
 
+const names = new Map(); // public ID -> last seen name, for follower lists
+// Looks a plan holder may choose. Anything not on these lists is ignored.
+function styleFor(level, raw) {
+  let s = {};
+  try { s = (typeof raw === 'string' ? JSON.parse(raw) : raw) || {}; } catch {}
+  const pick = (value, allowed) => allowed.includes(value) ? value : '';
+  if (level < 1) return {};
+  return { anim: pick(s.anim, ['float', 'pulse', 'swing']), deco: pick(s.deco, ['crown', 'flower', 'music', 'cap', 'spark']),
+    plate: pick(s.plate, ['rose', 'sky', 'mint', 'sun', 'violet']), bio: clean(s.bio, 100),
+    ...(level >= 2 ? { group: pick(s.group, ['music', 'movie', 'love', 'nature']), icon: s.icon !== false } : {}) };
+}
 const clean = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
-const list = () => ({ type: 'rooms', rooms: [...rooms.values()].map(r => ({
+const pinned = r => r.tier >= 2 && Date.now() - r.created < 5 * 60000;
+const list = () => ({ type: 'rooms', rooms: [...rooms.values()].sort((a, b) => pinned(b) - pinned(a)).map(r => ({
+  pinned: pinned(r), group: r.group || '', icon: r.icon || null,
   id: r.id, name: r.name, category: r.category, max: r.max, locked: r.locked, tier: r.tier || 0, language: r.language, level: r.level,
-  users: [...r.users.values()].map(u => ({ name: u.name, picture: u.picture, verified: !!u.sub })) })) });
+  users: [...r.users.values()].map(u => ({ name: u.name, picture: u.picture, verified: !!u.sub, style: u.style })) })) });
 const updateLobby = () => { const m = list(); for (const ws of lobby) send(ws, m); };
 const toRoom = (room, msg, except) => { for (const u of room.users.values()) if (u.ws !== except) send(u.ws, msg); };
 const expire = room => {
@@ -41,7 +54,7 @@ const expire = room => {
     if (room.phone) room.phone.close(4000, 'The group has closed.');
     rooms.delete(room.id);
     updateLobby();
-  }, 60000);
+  }, room.tier ? 3600000 : 60000);
 };
 
 // YouTube search. The key stays on the server (Render > Environment > YOUTUBE_API_KEY).
@@ -217,25 +230,38 @@ function ownerChanged(room) {
   toRoom(room, { type: 'owner', ...details(room) });
   tellOwner(room, { type: 'kicklist', list: [...room.kicked].map(([uid, x]) => ({ uid, name: x.name })) });
   for (const [i, u] of room.users) send(u.ws, { type: 'code', code: may(room, i, 'share') ? room.code : '' });
-  for (const [id, p] of room.pending) tellOwner(room, { type: 'request', id, name: p.name });
+  for (const [id, p] of room.pending) tellOwner(room, { type: 'request', id, name: p.name, full: p.extra });
+}
+
+// The creator's choices dress the group card.
+function groupLook(room, user) {
+  if (user.uid !== room.creator) return;
+  room.group = user.style.group || '';
+  room.icon = user.style.icon ? { picture: user.picture, name: user.name.replace(/^★+ /, '').replace(/ ✔$/, '') } : null;
 }
 
 function admit(room, id, user) {
   room.pending.delete(id);
-  if (room.users.size >= room.max) return user.ws.close(4005, 'This group is full.');
-  const others = [...room.users].map(([i, u]) => ({ id: i, name: u.name, picture: u.picture, uid: u.uid, signed: u.signed, hand: !!u.hand }));
+  if (room.users.size >= (user.extra ? 8 : room.max)) return user.ws.close(4005, 'This group is full.');
+  const others = [...room.users].map(([i, u]) => ({ id: i, name: u.name, picture: u.picture, uid: u.uid, signed: u.signed, hand: !!u.hand, style: u.style }));
   // 3 stars take over, unless the owner already has 3 stars: then they are co-owner
   const takeOver = !room.owner || (user.level === 3 && room.users.get(room.owner).level < 3);
   room.users.set(id, user);
-  room.tier ??= user.level; // the creator is first in: their plan styles the room card
+  if (room.tier === undefined) { // the creator is first in: their plan styles the room card
+    room.tier = user.level;
+    room.creator = user.uid;
+    if (room.tier >= 2) setTimeout(updateLobby, 5 * 60000 + 500).unref(); // unpin
+  }
+  groupLook(room, user);
+  names.set(user.uid, user.name);
   user.muted = user.level < 3 && keys(user).some(k => room.muted.has(k));
   user.co = keys(user).some(k => room.appointed.has(k));
   if (takeOver) room.owner = id;
-  send(user.ws, { type: 'welcome', id, ice, signedIn: user.signed, uid: user.uid, level: user.level, lounge: user.level >= 1 ? room.lounge : [], pass: user.pass, code: may(room, id, 'share') ? room.code : '', live: !!room.phone,
+  send(user.ws, { type: 'welcome', style: user.style, id, ice, signedIn: user.signed, uid: user.uid, level: user.level, lounge: user.level >= 1 ? room.lounge : [], pass: user.pass, code: may(room, id, 'share') ? room.code : '', live: !!room.phone,
     yt: video(room.yt), users: others, ...details(room) });
   send(user.ws, social(user.uid));
   clearTimeout(room.timer);
-  toRoom(room, { type: 'join', id, name: user.name, picture: user.picture, uid: user.uid, signed: user.signed }, user.ws);
+  toRoom(room, { type: 'join', style: user.style, id, name: user.name, picture: user.picture, uid: user.uid, signed: user.signed }, user.ws);
   if (takeOver || manages(room, id) || user.muted) ownerChanged(room);
   tellOwner(room, { type: 'cancel', id });
   updateLobby();
@@ -323,7 +349,6 @@ wss.on('connection', (ws, req) => {
   if (q.get('role') === 'user') {
     const room = rooms.get(q.get('room'));
     if (!room) return ws.close(4004, 'This group no longer exists.');
-    if (room.users.size >= room.max) return ws.close(4005, 'This group is full.');
     const id = randomUUID();
     const level = codeTier(q.get('vip')) || (free() ? tier(q.get('plan')) : 0);
     const login = session(q.get('session'));
@@ -335,7 +360,9 @@ wss.on('connection', (ws, req) => {
     if (verified || level) name += ' ✔'; // any active plan counts; lifetime needs a paid code
     const device = clean(q.get('device'), 60);
     const uid = publicId(login?.s ? 'g:' + login.s : 'd:' + (device || id));
-    const user = { ws, name, level, uid, pass: verified ? pass : '', signed: !!login, picture: login?.p || '', device: device && 'd:' + device, sub: login?.s ? 'g:' + login.s : '' };
+    const full = room.users.size >= room.max;
+    if (full && level < 1) return ws.close(4005, 'This group is full.');
+    const user = { ws, name, level, uid, style: styleFor(level, q.get('style')), extra: full, pass: verified ? pass : '', signed: !!login, picture: login?.p || '', device: device && 'd:' + device, sub: login?.s ? 'g:' + login.s : '' };
     if (level < 3 && [...room.kicked.values()].some(x => x.keys.some(k => keys(user).includes(k)))) {
       return ws.close(4011, 'You were kicked. Ask the owner to remove you from the kick list.');
     }
@@ -344,12 +371,13 @@ wss.on('connection', (ws, req) => {
       if (!room.users.has(id)) return; // still waiting for the owner
       if (m.type === 'lock' && manages(room, id)) {
         room.locked = !!m.locked;
-        if (!room.locked) for (const [i, p] of [...room.pending]) admit(room, i, p);
+        if (!room.locked) for (const [i, p] of [...room.pending]) if (!p.extra) admit(room, i, p);
         ownerChanged(room);
         updateLobby();
       } else if (m.type === 'answer' && manages(room, id)) {
         const p = room.pending.get(m.id);
         if (!p) return;
+        if (m.ok && p.extra && room.users.size >= 8) return send(ws, { type: 'notice', text: 'Calls hold 8 people. Accept after someone leaves.' });
         if (m.ok) admit(room, m.id, p);
         else { room.pending.delete(m.id); tellOwner(room, { type: 'cancel', id: m.id }); p.ws.close(4006, 'The owner declined your request.'); }
       } else if (m.type === 'signal') {
@@ -421,9 +449,27 @@ wss.on('connection', (ws, req) => {
         const other = [...room.users.values()].find(u => u.uid === m.uid);
         if (!user.signed || !other?.signed || other.uid === user.uid) return;
         if (!follows.has(user.uid)) follows.set(user.uid, new Set());
+        if (m.on && user.level < 1 && follows.get(user.uid).size >= 100) {
+          return send(ws, { type: 'notice', text: 'You can follow 100 people. VIP removes the limit.' });
+        }
         follows.get(user.uid)[m.on ? 'add' : 'delete'](other.uid);
         send(ws, social(user.uid));
         send(other.ws, social(other.uid));
+      } else if (m.type === 'followers' && user.level >= 1) {
+        send(ws, { type: 'followers', list: [...follows].filter(([, set]) => set.has(user.uid))
+          .map(([uid]) => ({ uid, name: names.get(uid) || uid })) });
+      } else if (m.type === 'removefollower' && user.level >= 1) {
+        const uid = String(m.uid);
+        follows.get(uid)?.delete(user.uid);
+        send(ws, social(user.uid));
+        for (const u of room.users.values()) if (u.uid === uid) send(u.ws, social(uid));
+      } else if (m.type === 'style' && user.level >= 1) {
+        if (Date.now() - (user.lastStyle || 0) < 500) return;
+        user.lastStyle = Date.now();
+        user.style = styleFor(user.level, m.style);
+        groupLook(room, user);
+        toRoom(room, { type: 'style', id, style: user.style });
+        updateLobby();
       } else if (manages(room, id)) {
         moderate(room, id, m);
       }
@@ -447,12 +493,12 @@ wss.on('connection', (ws, req) => {
     });
 
     // 2 and 3 stars walk into a locked group; 1 star asks; others stay out.
-    if (!room.locked || level >= 2) return admit(room, id, user);
+    if (!full && (!room.locked || level >= 2)) return admit(room, id, user);
     if (level < 1) return ws.close(4007, 'This group is locked. Get Bronze to ask to join.');
     if (room.pending.size >= 10) return ws.close(4008, 'Too many people are waiting. Try later.');
     room.pending.set(id, user);
     send(ws, { type: 'waiting' });
-    tellOwner(room, { type: 'request', id, name });
+    tellOwner(room, { type: 'request', id, name, full });
     return;
   }
 
@@ -464,7 +510,7 @@ wss.on('connection', (ws, req) => {
     if (m.type !== 'create' || !clean(m.name, 40) || rooms.size >= 200) return;
     let code;
     do code = String(randomInt(100000000, 1000000000)); while ([...rooms.values()].some(r => r.code === code));
-    const room = { id: randomUUID().slice(0, 8), name: clean(m.name, 40),
+    const room = { id: randomUUID().slice(0, 8), created: Date.now(), name: clean(m.name, 40),
       language: clean(m.language, 20) || 'English', level: clean(m.level, 20) || 'Any Level', category: clean(m.category, 20) || 'Other',
       max: Math.min(8, Math.max(2, parseInt(m.max, 10) || 8)), code, users: new Map(), phone: null,
       owner: null, locked: false, pending: new Map(), lounge: [],
