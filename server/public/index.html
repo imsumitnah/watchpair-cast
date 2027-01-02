@@ -135,7 +135,7 @@ svg{width:24px;height:24px;fill:currentColor;vertical-align:middle}
 #meFace img,#meFace i{width:84px;height:84px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;background:var(--accent);color:#052019;font:700 30px system-ui}
 .counts{text-align:center;color:var(--muted);margin:10px 0}.counts b{color:#fff;font-weight:500;margin-right:10px}
 .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.btns button{color:#7d9c3a;border-color:#7d9c3a;border-radius:8px;background:none;padding:8px 12px}
-#groupSet,#deviceSet{color:#fff;border-color:#a9bb7c;min-width:130px}
+#groupSet,#deviceSet{color:var(--ink);border-color:#a9bb7c;min-width:130px}
 button.link{background:none;border:0;color:#7d9c3a;padding:0 6px}
 .sep{display:flex;align-items:center;gap:12px;font-weight:700;margin:20px 0 10px}.sep::before,.sep::after{content:'';flex:1;height:1px;background:var(--line)}
 .set{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;font-size:16px;cursor:pointer}
@@ -295,6 +295,10 @@ dialog[open]{animation:pop .32s var(--ease)}dialog[open]::backdrop{animation:vei
 @keyframes lift{from{opacity:0;transform:translateY(16px)}}
 @keyframes veil{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}dialog[open],dialog[open]::backdrop,.card.enter,.pane,#room,#lobby{animation:none!important}button,input,select,.card,.tile{transition:none}}
+/* readable olive text on light glass */
+.btns button,button.link,.tile small,.tile .role,#log b,#tabs button.active{color:#4d661b}
+.btns button{border-color:#7d9c3a;font-weight:600}
+.tile video~.role,.tile img~.role,.tile video~small,.tile img~small,.tile video~span .role,.tile video~span small{color:#e4f3bd}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button"><i class="supicon" aria-hidden="true"></i>Support / VIP</button></div>
