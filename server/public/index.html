@@ -299,38 +299,35 @@ dialog[open]{animation:pop .32s var(--ease)}dialog[open]::backdrop{animation:vei
 .btns button,button.link,.tile small,.tile .role,#log b,#tabs button.active{color:#4d661b}
 .btns button{border-color:#7d9c3a;font-weight:600}
 .tile video~.role,.tile img~.role,.tile video~small,.tile img~small,.tile video~span .role,.tile video~span small{color:#e4f3bd}
-/* one card for each VIP plan */
-#pay{width:min(400px,95vw);max-height:90dvh;border-radius:30px}
-#pay h3{margin:4px 0 14px;font-size:22px}
+/* VIP comparison table */
+#pay{width:min(460px,96vw);max-height:90dvh;padding:16px 10px;border-radius:28px}
+#pay h3{margin:4px 6px 14px;font-size:22px}
 #payX{position:absolute;top:12px;right:12px;width:36px;height:36px;padding:0;border-radius:50%}
-.vcard{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:16px;padding:18px 16px 16px;border-radius:28px;border:2px solid var(--m);background:linear-gradient(170deg,color-mix(in srgb,var(--m) 30%,#fff),#ffffffc7 60%);box-shadow:0 10px 26px color-mix(in srgb,var(--m) 35%,transparent)}
-.vcard .face{width:var(--a,56px);height:var(--a,56px);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0;font:700 13px system-ui;letter-spacing:-1px;color:#fff;background:color-mix(in srgb,var(--m) 70%,#3a2a10)}
-.vcard .ring{margin:6px 0 8px}
-.vcard h4{margin:0;font-size:22px;letter-spacing:-.4px}.vcard .price{font-weight:700;color:var(--muted)}
-.vcard ul{list-style:none;margin:6px 0 10px;padding:0;align-self:stretch;line-height:1.35}
-.vcard li{position:relative;padding:5px 0 5px 26px}.vcard li::before{content:'✓';position:absolute;left:4px;font-weight:800;color:color-mix(in srgb,var(--m) 55%,#222)}
-.vcard .plan,.vcard .plan.on{display:block;width:100%;margin:0;text-align:center;font-weight:800;font-size:16px;padding:12px;color:#1d1a12;border-color:#ffffffb3;background:linear-gradient(160deg,color-mix(in srgb,var(--m) 55%,#fff),var(--m))}
-.vcard .plan.on{outline:3px solid #262824}.vcard .plan.on::after{content:' ✓'}
-/* supporter looks */
-.seat .dress{position:relative;display:block;margin-bottom:12px;line-height:0}.seat .dress>.face,.seat .dress>.ring{margin-bottom:0}
-.seat .dress>.face{box-shadow:0 0 0 4px #f6f7f2,0 0 0 5px #fff,0 4px 10px 4px #0000001a}
-.dress i{font-style:normal;line-height:1}
-.dress>.deco{position:absolute;z-index:4;left:-8px;top:-10px;font-size:20px;transform:rotate(-18deg)}
-.sbadge{display:inline-block;min-width:18px;padding:2px 3px;border-radius:10px;background:var(--m);border:1.500px solid #fff;color:#1d1a12;font:800 10px/1.2 system-ui;font-style:normal;text-align:center}
-.dress>.sbadge{position:absolute;z-index:4;right:-6px;bottom:-4px}
-.anim-float>:first-child{animation:bob 2.6s ease-in-out infinite}.anim-pulse>:first-child{animation:beat 1.8s ease-in-out infinite}.anim-swing>:first-child{animation:swing 2.4s ease-in-out infinite}
-@keyframes bob{50%{translate:0 -6px}}@keyframes beat{50%{scale:1.09}}@keyframes swing{0%,100%{rotate:-7deg}50%{rotate:7deg}}
-.seat[class*=plate-]{border-radius:18px;padding-top:8px;background:linear-gradient(180deg,var(--plate),transparent)}
-.plate-rose{--plate:#ffc2d1}.plate-sky{--plate:#bfe3ff}.plate-mint{--plate:#bff0d4}.plate-sun{--plate:#ffe59a}.plate-violet{--plate:#dccbff}
-.tile .topmark{position:absolute;z-index:3;top:6px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;font-size:20px;pointer-events:none;white-space:nowrap}
-.topmark i{font-style:normal}.tile .topmark i.sbadge{display:inline-block;width:auto;height:auto;margin:0;font-size:10px}
-.card.look-music{background:linear-gradient(170deg,#d9d0ffcc,#ffffff80 60%)}.card.look-movie{background:linear-gradient(170deg,#ffd9b0cc,#ffffff80 60%)}
-.card.look-love{background:linear-gradient(170deg,#ffc7d8cc,#ffffff80 60%)}.card.look-nature{background:linear-gradient(170deg,#c3ecc0cc,#ffffff80 60%)}
-.gicon{flex:none;width:42px;height:42px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;font:700 18px system-ui;font-style:normal;background:var(--accent);color:#fff;border:2px solid #fff}
-.pin{font-size:11px;font-weight:700;color:#8a5a00}
-#box .opt{display:block;margin-bottom:10px;font-weight:700;font-size:13px}#box .opt input,#box .opt select{display:block;width:100%;margin-top:4px;font-weight:400}
-#box .wide{display:block;width:100%;margin-bottom:8px}#box textarea{width:100%;font:13px monospace;border-radius:12px;border:1px solid var(--line);padding:8px}
-@media(prefers-reduced-motion:reduce){.dress>*{animation:none!important}}
+.compare{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:13px;line-height:1.3;margin-bottom:12px}
+.compare th,.compare td{padding:9px 4px;text-align:center;border-bottom:1px solid var(--line);overflow-wrap:normal}
+.compare tr>th:first-child{width:37%;text-align:left;font-weight:600;padding-left:6px}
+.compare td{font-weight:800;color:color-mix(in srgb,var(--m) 55%,#222)}.compare td.no{color:#a2a69b;font-weight:400}
+.compare .t1,.compare .t2,.compare .t3{background:color-mix(in srgb,var(--m) 14%,#fff)}
+.compare thead th{position:sticky;top:calc(-1 * var(--pad,16px));z-index:2;background:#f8f9f5;border-bottom:3px solid var(--line);vertical-align:bottom}
+.compare thead .t1,.compare thead .t2,.compare thead .t3{background:color-mix(in srgb,var(--m) 45%,#fff);border-bottom-color:var(--m);border-radius:14px 14px 0 0}
+.pname{font-weight:800;font-size:15px}.pname small{display:block;font-weight:600;font-size:11px;color:#4c5046}
+.compare tfoot th,.compare tfoot td{position:sticky;bottom:calc(-1 * var(--pad,16px));z-index:2;background:#f8f9f5;border:0;padding:8px 2px}
+.compare .plan,.compare .plan.on{display:block;width:100%;margin:0;padding:9px 2px;text-align:center;font-size:13px;font-weight:800;line-height:1.2;color:#1d1a12;border-radius:16px;border:1px solid #ffffffb3;background:linear-gradient(160deg,color-mix(in srgb,var(--m) 50%,#fff),var(--m))}
+.compare .plan.on{outline:3px solid #262824}.compare .plan.on::after{content:' ✓'}
+/* the VIP screen follows the size and shape of the display */
+#pay{--pad:clamp(8px,2.5vw,24px);box-sizing:border-box;width:min(860px,94vw);max-width:94vw;max-height:92dvh;padding:var(--pad)}
+#pay h3{font-size:clamp(18px,2.6vw + 10px,30px)}
+.compare{font-size:clamp(11.5px,1.2vw + 8px,16px)}
+.compare th,.compare td{padding:clamp(6px,1.4vh,13px) 4px}
+.pname{font-size:1.15em}.pname small{font-size:.75em}
+.compare .plan,.compare .plan.on{font-size:1em;min-height:42px}
+@media(min-width:700px){.compare tr>th:first-child{width:46%;padding-left:14px}}
+/* phones held upright: use the whole screen */
+@media(max-width:520px){#pay{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0}}
+@media(max-width:350px){.compare tr>th:first-child{width:34%;padding-left:2px}.pname{font-size:1.05em}.compare .plan,.compare .plan.on{padding:8px 0}}
+/* short screens, such as a phone turned sideways */
+@media(max-height:520px){#pay{--pad:8px;width:96vw;max-width:96vw;height:100dvh;max-height:100dvh;border-radius:18px}#pay h3{margin:2px 6px 8px;font-size:18px}
+.compare th,.compare td{padding:5px 4px}.pname small{display:inline;margin-left:5px}.compare tfoot th,.compare tfoot td{padding:4px 2px}.compare .plan,.compare .plan.on{min-height:32px;padding:5px 2px}#payX{top:6px;right:8px;width:30px;height:30px}}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button"><i class="supicon" aria-hidden="true"></i>Support / VIP</button></div>
@@ -1859,15 +1856,69 @@ async function ringMyPic() {
 }
 
 // Support and VIP
-// what each plan really unlocks (Bronze, Silver, Gold)
+// what each plan really unlocks: [feature, Bronze, Silver, Gold]
 const perks = [
-  ['Verified tick', 'Supporter badge on your picture', 'Bronze VIP ★ label on your name', 'Rotating bronze ring', 'Premium Chat and bronze message tint',
-    'Animate your picture on the home page', 'Decorate your picture and profile on the home page', 'Ask to join locked or full groups',
-    'Your groups stay open for an hour when empty, so you can keep several', 'Follow more than 100 people', 'Manage your followers', 'Set a status or bio', 'Export and import your blocked list'],
-  ['Everything in Bronze', 'Supporter Badge Plus and VIP ★+ label', 'Brighter silver ring', 'Join locked groups without asking', 'Chat frame with word-by-word messages',
-    'Decorate your picture inside rooms', 'Silver border on your groups', 'Decorate your group on the home page', 'Your picture as the group icon', 'New groups pinned to the top for 5 minutes'],
-  ['Everything in Silver', 'Gold ring and badge, the strongest glow', 'Join any locked group directly', 'Become owner of any room you join (co-owner if its owner is Gold too)', 'All owner powers: lock, kick, mute and more', 'Gold group border and gold typing messages']
+  ['Verified tick', 1, 1, 1],
+  ['VIP label on your name', '★', '★+', '★+'],
+  ['Supporter badge on picture', '★', '★+', '★+'],
+  ['Rotating ring', 1, 1, 1],
+  ['Premium Chat and message tint', 1, 1, 1],
+  ['Animate picture on home page', 1, 1, 1],
+  ['Decorate picture and profile on home page', 1, 1, 1],
+  ['Status or bio', 1, 1, 1],
+  ['Ask to join full groups', 1, 1, 1],
+  ['Locked groups', 'Ask', 'Direct', 'Direct'],
+  ['Your empty groups stay open 1 hour', 1, 1, 1],
+  ['Follow more than 100 people', 1, 1, 1],
+  ['Manage followers', 1, 1, 1],
+  ['Export and import blocked list', 1, 1, 1],
+  ['Chat frame and animated messages', 0, 1, 1],
+  ['Decorate picture inside rooms', 0, 1, 1],
+  ['Border on your group card', 0, 1, 1],
+  ['Decorate your group', 0, 1, 1],
+  ['Your picture as group icon', 0, 1, 1],
+  ['New group pinned on top for 5 minutes', 0, 1, 1],
+  ['Become owner of any room you join (co-owner if its owner is Gold)', 0, 0, 1],
+  ['All owner powers: lock, kick, mute and more', 0, 0, 1]
 ];
+// one table: a column for each plan, with its button underneath
+function planTable(info, choose) {
+  const table = el('table', '', 'compare');
+  const row = (parent, first, cells) => {
+    const tr = el('tr', '');
+    const th = el('th', first);
+    th.scope = 'row';
+    tr.append(th, ...cells);
+    parent.append(tr);
+  };
+  const part = tag => table.appendChild(el(tag, ''));
+  const column = (n, content, tag = 'td') => {
+    const cell = el(tag, '', 't' + (n + 1));
+    cell.append(content);
+    return cell;
+  };
+  row(part('thead'), 'Features', info.plans.map((plan, n) => {
+    const name = el('div', plan.name, 'pname');
+    name.append(el('small', info.free ? 'Free now' : '₹' + plan.price));
+    return column(n, name, 'th');
+  }));
+  const body = part('tbody');
+  for (const [label, ...values] of perks) {
+    row(body, label, values.map((v, n) => {
+      const cell = column(n, v === 1 ? '✓' : v === 0 ? '—' : v);
+      if (v === 0) cell.classList.add('no');
+      if (v === 1) cell.setAttribute('aria-label', 'Yes');
+      return cell;
+    }));
+  }
+  row(part('tfoot'), '', info.plans.map((plan, n) => {
+    const b = el('button', (info.free ? 'Get ' : 'Buy ') + plan.name, 'plan t' + (n + 1));
+    b.type = 'button';
+    b.onclick = () => choose(plan, n, b);
+    return column(n, b);
+  }));
+  return table;
+}
 function stored(key) { try { return localStorage.getItem(key) || ''; } catch { return ''; } }
 async function checkVip(code) {
   return (await (await fetch('/vip/check', { method: 'POST', body: JSON.stringify({ code, session: stored('session') }) })).json());
@@ -1882,17 +1933,7 @@ $('support').onclick = async () => {
   try {
     const i = await (await fetch('/vip/info')).json();
     $('codeRow').hidden = i.free;
-    $('plans').replaceChildren(...i.plans.map((plan, n) => {
-      const card = el('div', '', 'vcard t' + (n + 1));
-      const face = el('i', '★'.repeat(n + 1), 'face');
-      const price = el('div', i.free ? 'Free for now' : '₹' + plan.price + ' / ' + i.days + ' days', 'price');
-      const list = el('ul', '');
-      for (const text of perks[n]) list.append(el('li', text));
-      if (!i.free && !n) list.append(el('li', 'Verified tick and your photo stay for life'));
-      const b = el('button', i.free ? 'Get ' + plan.name : 'Buy ' + plan.name, 'plan t' + (n + 1));
-      card.append(ringed(face, n + 1, 56), el('h4', plan.name), price, list, b);
-      b.type = 'button';
-      b.onclick = () => {
+    $('plans').replaceChildren(planTable(i, (plan, n, b) => {
         if (googleOn && !me) {
           $('vipMsg').textContent = 'Close this, tap "Sign in with Google", then choose your plan so your photo shows.';
           return;
@@ -1911,8 +1952,6 @@ $('support').onclick = async () => {
         $('upiLink').href = 'upi://pay?' + new URLSearchParams({ pa: i.upi, pn: i.name, am: plan.price, cu: 'INR', tn: 'Watchpair ' + plan.name }).toString().replace(/\+/g, '%20');
         $('after').textContent = 'After paying, send the transaction ID (UTR) and plan name to ' + (i.contact || 'the site owner') + ' to get your code. Rings and room powers last ' + i.days + ' days. Sign in with Google first: your photo and verified tick stay for life.';
         $('payBody').scrollIntoView({ block: 'nearest' });
-      };
-      return card;
     }));
     if (i.free) $('plans').querySelectorAll('.plan')[stored('plan') - 1]?.classList.add('on');
     else if (stored('vip')) { const { until } = await checkVip(stored('vip')); $('vipMsg').textContent = until ? vipText(until) : 'Your VIP code has expired.'; }
