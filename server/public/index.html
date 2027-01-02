@@ -118,6 +118,35 @@ h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(
 @keyframes fade{to{opacity:1}}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.orbitline .runner,.typed,.word{animation:none}.typed,.word{opacity:1}}
+svg{width:24px;height:24px;fill:currentColor;vertical-align:middle}
+#room{grid-template-columns:minmax(0,1fr) 340px}#room.collapsed{grid-template-columns:minmax(0,1fr) auto}
+#room:fullscreen{background:var(--bg);overflow:auto;padding:12px}
+#bar{display:flex;gap:8px;width:max-content;margin:0 auto 12px;background:#000;padding:10px;border-radius:18px}
+#bar button{width:64px;height:58px;padding:0;border-radius:8px;border-color:#1f5a92;background:#1f272e}
+#bar button.off{background:#1890ff;border-color:#1890ff}#bar svg{width:30px;height:30px}
+#side{background:#1f272e;padding:0;overflow:hidden;min-width:0}
+#tabs{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:0 4px}
+#tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px 8px;color:#d6d9db}
+#tabs button.active{color:#1890ff;border-bottom-color:#1890ff}
+.pane{padding:12px;min-width:0}#paneChat{display:flex;flex-direction:column;gap:10px;flex:1}
+#paneApps,#paneSet{max-height:75vh;overflow-y:auto}
+.collapsed #side>.pane{display:none}.collapsed #tabs button:not(#collapse){display:none}.collapsed #collapse svg{transform:scaleX(-1)}
+.profile{display:flex;gap:14px;align-items:center;justify-content:center;overflow-wrap:anywhere;line-height:2}
+#meFace img,#meFace i{width:84px;height:84px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;background:var(--accent);color:#052019;font:700 30px system-ui}
+.counts{text-align:center;color:var(--muted);margin:10px 0}.counts b{color:#fff;font-weight:500;margin-right:10px}
+.btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.btns button{color:#1890ff;border-color:#1890ff;border-radius:8px;background:none;padding:8px 12px}
+#groupSet,#deviceSet{color:#fff;border-color:#1f5a92;min-width:130px}
+button.link{background:none;border:0;color:#1890ff;padding:0 6px}
+.sep{display:flex;align-items:center;gap:12px;font-weight:700;margin:20px 0 10px}.sep::before,.sep::after{content:'';flex:1;height:1px;background:var(--line)}
+.set{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;font-size:16px;cursor:pointer}
+input[role=switch]{appearance:none;width:76px;height:28px;padding:0;margin:0;border:0;border-radius:14px;background:#8a9196;position:relative;cursor:pointer}
+input[role=switch]::before{content:'OFF';position:absolute;right:12px;top:6px;font-size:13px;color:#fff}
+input[role=switch]::after{content:'';position:absolute;width:22px;height:22px;top:3px;left:3px;border-radius:50%;background:#1f272e;transition:left .2s}
+input[role=switch]:checked{background:#1890ff}input[role=switch]:checked::before{content:'ON';left:18px;right:auto}input[role=switch]:checked::after{left:51px}
+.tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.tile video~span{position:absolute;left:0;right:0;bottom:0;padding:6px;background:#000a}.tile video~small{position:absolute;top:6px;left:6px;margin:0;padding:3px 8px;border-radius:8px;background:#000a}
+.member{display:flex;gap:10px;align-items:center;margin-bottom:10px;overflow-wrap:anywhere}
+#box{background:var(--panel);color:#fff;border:1px solid var(--line);border-radius:18px;width:min(360px,92vw);overflow-wrap:anywhere}#box::backdrop{background:#000a}#box select{width:100%;margin-bottom:10px}
+@media(max-width:760px){#room,#room.collapsed{grid-template-columns:minmax(0,1fr)}#paneApps,#paneSet{max-height:none}#log{height:260px}}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button">♥ Support / VIP</button></div>
@@ -166,26 +195,55 @@ h1.grow{margin:0}dialog{background:var(--panel);color:#fff;border:1px solid var(
 </section>
 
 <section id="room" hidden>
-  <div>
+  <div id="main">
+    <div id="bar">
+      <button type="button" id="mic"></button><button type="button" id="cam"></button>
+      <button type="button" id="signal" aria-label="Connection quality"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h3v4H3zm5-4h3v8H8zm5-4h3v12h-3zm5-5h3v17h-3z"/></svg></button>
+      <button type="button" id="leave" aria-label="Leave"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8c-4 0-7.500 1.300-10 3.500v3l4.500 1.500 1.500-3c2.500-1 5.500-1 8 0l1.500 3 4.500-1.500v-3C19.500 9.300 16 8 12 8z" fill="#f5222d"/></svg></button>
+    </div>
     <div class="row"><b id="roomName" class="grow"></b><button id="manage" hidden>Room controls</button><button id="lock" hidden>Lock group</button><button id="invite">Invite</button></div>
-    <form class="row" id="ytform"><input id="ytlink" class="grow" placeholder="Search YouTube or paste a link">
-      <button>Search</button><button type="button" id="ytclose" hidden>Close video</button></form>
-    <div id="results" hidden></div>
     <div id="ytbox" hidden><div id="ytplayer"></div></div>
     <div id="requests"></div>
     <div id="stage"><span id="idle" class="muted">No one is sharing a screen</span>
       <video id="video" autoplay playsinline muted hidden></video><canvas id="screen" hidden></canvas></div>
     <div id="hint" class="muted" hidden>Tap a profile marked ▶ to watch.</div>
     <div id="people"></div>
-    <div class="row controls">
-      <button id="mic">Mic off</button><button id="share">Share screen</button>
-      <button id="sound">Enable sound</button><button id="full">Full screen</button><button id="leave">Leave</button>
-    </div>
-    <div class="muted">Phone code for Watchpair Cast: <span id="code"></span> <button id="copy">Copy</button></div>
   </div>
-  <aside><b>Chat</b><div id="log"></div>
-    <form class="row" id="chat"><input id="text" class="grow" maxlength="500" placeholder="Type a message"><button>Send</button></form></aside>
+  <aside id="side">
+    <nav id="tabs">
+      <button type="button" id="tabChat" data-pane="paneChat" class="active" aria-label="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13h-2v4l-5-4H3zM7 8v2h10V8zm0 4v2h7v-2z" fill-rule="evenodd"/></svg></button>
+      <button type="button" id="tabPeople" data-pane="panePeople" aria-label="People"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="M8.5 7C5.500 9 4.500 12 5 14M15.500 7c3 2 4 5 3.500 7M9.500 19.500q2.500 1 5 0" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <button type="button" id="tabApps" data-pane="paneApps" aria-label="YouTube and screen share"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></button>
+      <button type="button" id="tabSet" data-pane="paneSet" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 2h3l.5 3 1.7.7 2.5-1.8 2.1 2.1-1.800 2.500.7 1.700 3 .5v3l-3 .5-.7 1.700 1.800 2.500-2.100 2.100-2.500-1.800-1.700.7-.5 3h-3l-.5-3-1.700-.7-2.500 1.800-2.100-2.100 1.800-2.500-.7-1.700-3-.5v-3l3-.5.7-1.700-1.800-2.500 2.100-2.100 2.500 1.800 1.700-.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <button type="button" id="full" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></button>
+      <button type="button" id="collapse" aria-label="Hide panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    </nav>
+    <div class="pane" id="paneChat"><div id="log"></div>
+      <form class="row" id="chat"><input id="text" class="grow" maxlength="500" placeholder="Type a message"><button>Send</button></form></div>
+    <div class="pane" id="panePeople" hidden></div>
+    <div class="pane" id="paneApps" hidden>
+      <form class="row" id="ytform"><input id="ytlink" class="grow" placeholder="Search YouTube or paste a link">
+        <button>Search</button><button type="button" id="ytclose" hidden>Close video</button></form>
+      <div id="results" hidden></div>
+      <div class="row"><button type="button" id="share">Share screen</button></div>
+      <div class="muted">Phone code for Watchpair Cast: <span id="code"></span> <button type="button" id="copy">Copy</button></div>
+    </div>
+    <div class="pane" id="paneSet" hidden>
+      <div class="profile"><div id="meFace"></div><div><div>ID: <span id="meId"></span> <button type="button" class="link" id="copyId">Copy ID</button></div><div>Name: <span id="meName"></span></div></div></div>
+      <div class="counts">Followers: <b id="followers">0</b> Friends: <b id="friends">0</b> Following: <b id="following">0</b></div>
+      <div class="btns"><button type="button" id="myProfile">My Profile</button><button type="button" id="switchAccount">Switch Account</button><button type="button" id="supporter">Supporter Settings</button></div>
+      <div class="sep">General Settings</div>
+      <div class="btns"><button type="button" id="groupSet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 7h18" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="14" r="3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.4 1"/></svg> Group</button><button type="button" id="deviceSet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 22h1.500M11.300 22h1.500M14.600 22h1.500" stroke="currentColor" stroke-width="2"/></svg> Device</button></div>
+      <div class="sep">Chat-box Settings</div>
+      <label class="set"><span>Joining message</span><input type="checkbox" role="switch" data-set="joinMsg"></label><label class="set"><span>Leaving message</span><input type="checkbox" role="switch" data-set="leaveMsg"></label><label class="set"><span>System message</span><input type="checkbox" role="switch" data-set="sysMsg"></label>
+      <div class="sep">Sound Settings</div>
+      <label class="set"><span>My Voice</span><input type="checkbox" role="switch" data-set="myVoice"></label><label class="set"><span>Participant's Voice</span><input type="checkbox" role="switch" data-set="voices"></label><label class="set"><span>Joining Sound</span><input type="checkbox" role="switch" data-set="joinSound"></label><label class="set"><span>Leaving Sound</span><input type="checkbox" role="switch" data-set="leaveSound"></label>
+      <div class="sep">Version 1.0.0</div>
+      <div class="btns"><button type="button" id="clearCache"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8a8 8 0 10.8 6M19.500 3.500V9H14" fill="none" stroke="currentColor" stroke-width="2"/></svg> Clear Cache</button></div>
+    </div>
+  </aside>
 </section>
+<dialog id="box"><h3 id="boxTitle"></h3><div id="boxBody"></div><button type="button" id="boxClose">Close</button></dialog>
 </main>
 
 <script>
@@ -319,15 +377,15 @@ function unlockSound() {
   audio.resume();
   for (const p of peers.values()) for (const a of p.audios) a.play().catch(() => {});
 }
-$('sound').onclick = unlockSound;
+document.addEventListener('click', () => { if (audio && audio.state !== 'running') unlockSound(); }, true);
 
 async function enter(id) {
   if (roomId) return;
   roomId = id;
   unlockSound();
   $('note').textContent = '';
-  $('mic').textContent = 'Mic off';
-  $('mic').className = '';
+  micIcon(false);
+  camIcon(false);
 
   ws = new WebSocket(wsBase + 'role=user&room=' + encodeURIComponent(id) + '&name=' + encodeURIComponent($('name').value) + '&session=' + encodeURIComponent(stored('session')) + '&device=' + encodeURIComponent(deviceId()) + '&vip=' + encodeURIComponent(stored('vip')) + '&plan=' + encodeURIComponent(stored('plan')) + '&pass=' + encodeURIComponent(stored('pass')));
   ws.binaryType = 'arraybuffer';
@@ -343,6 +401,11 @@ function leave(message) {
   for (const id of [...peers.keys()]) drop(id);
   for (const s of [mic, screenStream]) if (s) s.getTracks().forEach(t => t.stop());
   mic = screenStream = null;
+  camStream?.getTracks().forEach(t => t.stop());
+  camStream = null;
+  camViews.clear();
+  mirror.srcObject = null;
+  $('box').close();
   live = false;
   watching = null;
   owner = null;
@@ -372,7 +435,7 @@ function peer(id, name) {
   let p = peers.get(id);
   if (p) return p;
   const pc = new RTCPeerConnection({ iceServers: ice });
-  p = { pc, name: name || 'Guest', audios: [], video: null, sharing: false, making: false, ignore: false, senders: [] };
+  p = { pc, name: name || 'Guest', audios: [], videos: new Map(), sharing: false, making: false, ignore: false, senders: [] };
   peers.set(id, p);
   pc.onicecandidate = e => out({ type: 'signal', to: id, data: { candidate: e.candidate } });
   pc.onnegotiationneeded = async () => {
@@ -390,13 +453,14 @@ function peer(id, name) {
       const a = new Audio();
       a.srcObject = new MediaStream([e.track]);
       a.screen = !!e.streams[0]?.getVideoTracks().length;
-      a.muted = a.screen ? watching !== id : muted.includes(id);
-      a.play().catch(() => { $('note').textContent = 'Tap "Enable sound" to hear others.'; });
+      a.muted = a.screen ? watching !== id : muted.includes(id) || !prefs.voices;
+      a.play().catch(() => { $('note').textContent = 'Tap anywhere to hear others.'; });
       p.audios.push(a);
-    } else { p.video = new MediaStream([e.track]); showStage(); }
+    } else { p.videos.set(e.streams[0].id, e.streams[0]); showStage(); }
   };
   if (mic) mic.getTracks().forEach(t => pc.addTrack(t, mic));
   if (screenStream) screenStream.getTracks().forEach(t => p.senders.push(pc.addTrack(t, screenStream)));
+  if (camStream) p.camSender = pc.addTrack(camStream.getVideoTracks()[0], camStream);
   return p;
 }
 
@@ -436,7 +500,7 @@ function update(m) {
   ({ owner, co, locked, muted, set } = m);
   info = m;
   $('roomName').textContent = m.name;
-  if (mic && muted.includes(myId)) { mic.getAudioTracks()[0].enabled = false; $('mic').textContent = 'Mic off'; $('mic').className = ''; }
+  if (mic && muted.includes(myId)) { mic.getAudioTracks()[0].enabled = false; micIcon(false); }
   if (screenStream && !may('share')) stopShare();
   ownerView();
   showStage();
@@ -520,12 +584,15 @@ function people() {
   if (live) all.push(['phone', 'Phone screen']);
   if (videoOwner() === 'video') all.push(['video', 'YouTube']);
   if ($('panel').open) ownerPanel(); // keep the member list current
+  drawMembers();
+  showProfile();
   $('people').replaceChildren(...all.map(([id, name]) => {
     const show = hasShow(id);
     const tile = el('button', '', 'tile' + (id === watching ? ' watching' : ''));
     tile.type = 'button';
     const picture = id === myId ? me?.picture : peers.get(id)?.picture;
-    tile.append(picture ? photo(picture.replace(/=s\d+(-c)?$/, '=s512-c')) : el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), named(name, false));
+    const camera = cameraView(id);
+    tile.append(camera ? camera : picture ? photo(picture.replace(/=s\d+(-c)?$/, '=s512-c')) : el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), named(name, false));
     if (id === myId || peers.has(id)) tile.lastChild.append(el('em', id === owner ? 'Owner' : co.includes(id) ? 'Co-owner' : 'Guest', 'role'));
     if (show) tile.append(el('small', id === watching ? 'Watching' : '▶ Watch'));
     tile.onclick = () => { if (show) watch(id); else watch(null); };
@@ -542,13 +609,13 @@ function watch(id) {
 
 // A tap anywhere except the screen, the profiles or Full screen stops watching.
 document.addEventListener('click', e => {
-  if (watching && !e.target.closest('#ytbox, #stage, #people, #full, #manage, #panel, #log button')) watch(null);
+  if (watching && !e.target.closest('#ytbox, #stage, #people, #manage, #panel, #box, #log button, #bar, #tabs')) watch(null);
 }, true);
 
 function showStage() {
   if (watching && !hasShow(watching)) watching = null;
   const sharer = peers.get(watching);
-  const stream = watching && watching === myId ? screenStream : sharer?.sharing ? sharer.video : null;
+  const stream = watching && watching === myId ? screenStream : sharer?.sharing ? sharer.videos.get(sharer.screenId) : null;
   const phone = watching === 'phone' && live;
   $('screen').hidden = !phone;
   $('video').hidden = !stream;
@@ -562,7 +629,7 @@ function showStage() {
   $('ytform').hidden = !may('yt');
   if (!may('yt')) $('results').hidden = true;
   $('share').hidden = !navigator.mediaDevices?.getDisplayMedia || !may('share');
-  for (const [id, p] of peers) for (const a of p.audios) a.muted = a.screen ? id !== watching : muted.includes(id);
+  for (const [id, p] of peers) for (const a of p.audios) a.muted = a.screen ? id !== watching : muted.includes(id) || !prefs.voices;
   $('hint').hidden = !!watching || !(live || yt || screenStream || [...peers.values()].some(p => p.sharing));
   people();
 }
@@ -601,7 +668,8 @@ function orbit() {
   return svg;
 }
 
-function say(name, text, picture, msg) {
+function say(name, text, picture, msg, kind = name === 'Watchpair' && !msg && !picture ? 'sysMsg' : '') {
+  if (kind && !prefs[kind]) return;
   const line = document.createElement('div');
   if (picture) line.append(photo(picture));
   const who = el('b', '');
@@ -651,16 +719,27 @@ async function onMessage(e) {
     if (m.pass) { try { localStorage.setItem('pass', m.pass); } catch {} }
     myTick = !!m.pass;
     if (me && !m.signedIn) expired();
-    for (const u of m.users) peer(u.id, u.name).picture = u.picture;
+    for (const u of m.users) Object.assign(peer(u.id, u.name), { picture: u.picture, uid: u.uid, signed: u.signed });
+    myUid = m.uid;
+    signedHere = m.signedIn;
     setVideo(m.yt);
     update(m);
   } else if (m.type === 'join') {
-    Object.assign(peer(m.id, m.name), { name: m.name, picture: m.picture }); people();
-    if (screenStream) out({ type: 'state', sharing: true });
-    say('Watchpair', medalText(m.name) + ' joined');
-  } else if (m.type === 'leave') { drop(m.id); people(); showStage(); }
+    Object.assign(peer(m.id, m.name), { name: m.name, picture: m.picture, uid: m.uid, signed: m.signed }); people();
+    sendState();
+    say('Watchpair', medalText(m.name) + ' joined', '', '', 'joinMsg');
+    if (prefs.joinSound) beep(660, 880);
+  } else if (m.type === 'leave') {
+    const gone = peers.get(m.id);
+    if (gone) {
+      say('Watchpair', medalText(gone.name) + ' left', '', '', 'leaveMsg');
+      if (prefs.leaveSound) beep(520, 330);
+    }
+    drop(m.id); people(); showStage();
+  }
   else if (m.type === 'signal') await signal(m.from, m.data);
-  else if (m.type === 'state') { peer(m.id).sharing = m.sharing; showStage(); }
+  else if (m.type === 'state') { Object.assign(peer(m.id), { sharing: m.sharing, screenId: m.screen, camId: m.cam }); showStage(); }
+  else if (m.type === 'social') showSocial(m);
   else if (m.type === 'phone') { live = m.live; showStage(); }
   else if (m.type === 'yt') setVideo(m.yt);
   else if (m.type === 'chat') say(m.name, m.text, m.picture, m.msg);
@@ -703,7 +782,7 @@ $('mic').onclick = async () => {
     asking = true;
     const room = roomId;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: micOptions() });
       if (roomId !== room) return stream.getTracks().forEach(t => t.stop());
       mic = stream;
       mic.getAudioTracks()[0].enabled = !muted.includes(myId);
@@ -715,8 +794,7 @@ $('mic').onclick = async () => {
     } finally { asking = false; }
   }
   const on = mic.getAudioTracks()[0].enabled;
-  $('mic').textContent = on ? 'Mic on' : 'Mic off';
-  $('mic').className = on ? 'on' : '';
+  micIcon(on);
 };
 
 function stopShare() {
@@ -726,7 +804,7 @@ function stopShare() {
   for (const p of peers.values()) { p.senders.forEach(s => p.pc.removeTrack(s)); p.senders = []; }
   $('share').textContent = 'Share screen';
   $('share').className = '';
-  out({ type: 'state', sharing: false });
+  sendState();
   showStage();
 }
 $('share').onclick = async () => {
@@ -740,7 +818,7 @@ $('share').onclick = async () => {
   for (const p of peers.values()) stream.getTracks().forEach(t => p.senders.push(p.pc.addTrack(t, stream)));
   $('share').textContent = 'Stop sharing';
   $('share').className = 'on';
-  out({ type: 'state', sharing: true });
+  sendState();
   watching = myId;
   showStage();
   syncPlayer();
@@ -851,9 +929,210 @@ $('ytclose').onclick = () => { out({ type: 'yt', video: null }); setVideo(null);
 $('chat').onsubmit = e => { e.preventDefault(); out({ type: 'chat', text: $('text').value }); $('text').value = ''; };
 $('copy').onclick = () => navigator.clipboard.writeText($('code').textContent.replace(/\s/g, ''));
 $('invite').onclick = () => navigator.clipboard.writeText(location.href);
-$('full').onclick = () => { const s = $('stage'); if (s.requestFullscreen) s.requestFullscreen(); };
+$('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('room').requestFullscreen?.();
 
 if (!navigator.mediaDevices?.getDisplayMedia) $('share').hidden = true;
+// ---- call bar, side panel and settings ----
+const icon = body => '<svg viewBox="0 0 24 24" aria-hidden="true">' + body + '</svg>';
+const slash = '<path d="M3 3l18 18" stroke="currentColor" stroke-width="2.4"/>';
+const micShape = '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4M8 22h8" fill="none" stroke="currentColor" stroke-width="2"/>';
+const camShape = '<path d="M3 6h12v12H3zM16 10l5-3v10l-5-3z"/>';
+function toggleIcon(id, shape, on, label) {
+  $(id).innerHTML = icon(shape + (on ? '' : slash));
+  $(id).className = on ? '' : 'off';
+  $(id).setAttribute('aria-label', label + (on ? ' on' : ' off'));
+}
+function micIcon(on) { toggleIcon('mic', micShape, on, 'Microphone'); mirrorVoice(); }
+function camIcon(on) { toggleIcon('cam', camShape, on, 'Camera'); }
+
+let camStream = null, myUid = '', signedHere = false, camAsking = false, devices = { mic: '', cam: '' };
+let counts = { followers: 0, friends: 0, following: 0, list: [] };
+const defaults = { joinMsg: true, leaveMsg: true, sysMsg: true, myVoice: false, voices: true, joinSound: true, leaveSound: true };
+const prefs = { ...defaults };
+try { Object.assign(prefs, JSON.parse(stored('prefs') || '{}')); } catch {}
+for (const box of document.querySelectorAll('[data-set]')) {
+  box.checked = prefs[box.dataset.set];
+  box.onchange = () => {
+    prefs[box.dataset.set] = box.checked;
+    try { localStorage.setItem('prefs', JSON.stringify(prefs)); } catch {}
+    mirrorVoice();
+    showStage();
+  };
+}
+
+const mirror = new Audio(); // "My Voice": hear your own microphone
+function mirrorVoice() {
+  const on = prefs.myVoice && mic?.getAudioTracks()[0]?.enabled;
+  mirror.srcObject = on ? mic : null;
+  if (on) mirror.play().catch(() => {});
+}
+function beep(from, to) {
+  if (!audio) return;
+  const osc = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime;
+  osc.frequency.setValueAtTime(from, t);
+  osc.frequency.setValueAtTime(to, t + 0.1);
+  gain.gain.setValueAtTime(0.08, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + 0.26);
+}
+
+// Camera
+const sendState = () => out({ type: 'state', sharing: !!screenStream, screen: screenStream?.id, cam: camStream?.id });
+const camViews = new Map();
+function cameraView(id) {
+  const p = peers.get(id);
+  const stream = id === myId ? camStream : p?.videos.get(p.camId);
+  if (!stream) { camViews.delete(id); return null; }
+  let v = camViews.get(id);
+  if (!v) { v = document.createElement('video'); v.autoplay = v.muted = v.playsInline = true; camViews.set(id, v); }
+  if (v.srcObject !== stream) v.srcObject = stream;
+  v.play().catch(() => {});
+  return v;
+}
+function stopCam() {
+  if (!camStream) return;
+  camStream.getTracks().forEach(t => t.stop());
+  camStream = null;
+  for (const p of peers.values()) { if (p.camSender) p.pc.removeTrack(p.camSender); p.camSender = null; }
+  camIcon(false);
+  sendState();
+  people();
+}
+$('cam').onclick = async () => {
+  if (camStream) return stopCam();
+  if (camAsking) return;
+  camAsking = true;
+  const room = roomId;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: devices.cam ? { deviceId: { exact: devices.cam } } : { facingMode: 'user', width: { ideal: 480 } } });
+    if (roomId !== room) return stream.getTracks().forEach(t => t.stop());
+    camStream = stream;
+    for (const p of peers.values()) p.camSender = p.pc.addTrack(stream.getVideoTracks()[0], stream);
+    camIcon(true);
+    sendState();
+    people();
+  } catch {
+    say('Watchpair', 'Camera is blocked. Allow it in your browser\'s site settings, then try again.');
+  } finally { camAsking = false; }
+};
+
+function popup(title, ...content) {
+  $('boxTitle').textContent = title;
+  $('boxBody').replaceChildren(...content);
+  if (!$('box').open) $('box').showModal();
+}
+$('boxClose').onclick = () => $('box').close();
+
+$('signal').onclick = async () => {
+  let worst = 0;
+  for (const p of peers.values()) {
+    for (const r of (await p.pc.getStats()).values()) {
+      if (r.type === 'candidate-pair' && r.nominated && r.currentRoundTripTime !== undefined) worst = Math.max(worst, r.currentRoundTripTime * 1000);
+    }
+  }
+  const text = !peers.size ? 'No one else is here to measure against.' : !worst ? 'Not measured yet. Try again in a few seconds.' :
+    (worst < 150 ? 'Good' : worst < 350 ? 'Fair' : 'Weak') + ' connection (' + Math.round(worst) + ' ms).';
+  popup('Connection', el('p', text));
+};
+
+// Tabs
+for (const tab of document.querySelectorAll('#tabs [data-pane]')) tab.onclick = () => {
+  for (const other of document.querySelectorAll('#tabs [data-pane]')) {
+    other.classList.toggle('active', other === tab);
+    $(other.dataset.pane).hidden = other !== tab;
+  }
+};
+$('collapse').onclick = () => $('room').classList.toggle('collapsed');
+
+// People and follow
+function drawMembers() {
+  $('panePeople').replaceChildren(...[...peers].map(([id, p]) => {
+    const row = el('div', '', 'member'), who = named(p.name);
+    who.className = 'grow';
+    row.append(who);
+    if (p.signed && signedHere && p.uid !== myUid) {
+      const on = counts.list.includes(p.uid);
+      const b = el('button', on ? 'Unfollow' : 'Follow');
+      b.type = 'button';
+      b.onclick = () => out({ type: 'follow', uid: p.uid, on: !on });
+      row.append(b);
+    } else row.append(el('span', p.signed ? 'Sign in to follow' : 'Guest account', 'muted'));
+    return row;
+  }));
+  if (!peers.size) $('panePeople').append(el('p', 'No one else is here yet.', 'muted'));
+}
+function showSocial(m) {
+  counts = m;
+  for (const key of ['followers', 'friends', 'following']) $(key).textContent = m[key];
+  drawMembers();
+}
+
+// Profile and settings buttons
+const myName = () => me?.name || $('name').value.trim() || 'Guest';
+function face() {
+  if (me?.picture) return photo(me.picture.replace(/=s\d+(-c)?$/, '=s256-c'));
+  return el('i', [...myName()][0].toUpperCase());
+}
+function showProfile() {
+  $('meFace').replaceChildren(face());
+  $('meId').textContent = myUid;
+  $('meName').textContent = myName();
+}
+$('copyId').onclick = () => navigator.clipboard.writeText(myUid);
+$('myProfile').onclick = () => popup('My Profile',
+  el('p', 'Name: ' + myName()), el('p', 'ID: ' + myUid),
+  el('p', me ? 'Signed in with Google.' : 'Guest (not signed in).'),
+  el('p', myTick ? 'Verified for life ✔' : 'No lifetime verification yet.'),
+  el('p', 'Followers ' + counts.followers + ' · Friends ' + counts.friends + ' · Following ' + counts.following));
+$('switchAccount').onclick = () => {
+  if (!googleOn) return popup('Switch Account', el('p', 'Google sign-in is not set up yet.'));
+  $('logout').onclick();
+  leave('Sign in with the other Google account, then join again.');
+  window.scrollTo(0, 0);
+};
+$('supporter').onclick = () => $('support').onclick();
+$('groupSet').onclick = () => {
+  if (manager()) return $('manage').onclick();
+  popup('Group', el('p', info.name), el('p', info.category + ' · up to ' + info.max + ' people · ' + (locked ? 'Locked' : 'Open')),
+    el('p', 'Only the owner and co-owners can change these.', 'muted'));
+};
+$('deviceSet').onclick = async () => {
+  const all = await navigator.mediaDevices.enumerateDevices();
+  const picker = (kind, key, label) => {
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', label);
+    select.add(new Option('Default ' + label.toLowerCase(), ''));
+    all.filter(d => d.kind === kind && d.deviceId).forEach((d, i) => select.add(new Option(d.label || label + ' ' + (i + 1), d.deviceId)));
+    select.value = devices[key];
+    select.onchange = () => { devices[key] = select.value; key === 'mic' ? changeMic() : changeCam(); };
+    return [el('p', label), select];
+  };
+  popup('Device', ...picker('audioinput', 'mic', 'Microphone'), ...picker('videoinput', 'cam', 'Camera'),
+    el('p', 'Turn the mic or camera on once to see device names.', 'muted'));
+};
+const micOptions = () => ({ echoCancellation: true, noiseSuppression: true, ...(devices.mic ? { deviceId: { exact: devices.mic } } : {}) });
+async function changeMic() {
+  if (!mic) return;
+  try {
+    const track = (await navigator.mediaDevices.getUserMedia({ audio: micOptions() })).getAudioTracks()[0];
+    const old = mic.getAudioTracks()[0];
+    track.enabled = old.enabled;
+    for (const p of peers.values()) await p.pc.getSenders().find(x => x.track === old)?.replaceTrack(track);
+    old.stop(); mic.removeTrack(old); mic.addTrack(track);
+    mirrorVoice();
+  } catch { say('Watchpair', 'That microphone could not be opened.'); }
+}
+function changeCam() { if (camStream) { stopCam(); $('cam').onclick(); } }
+$('clearCache').onclick = () => {
+  if (!confirm('Reset saved settings and reload? Your sign-in and VIP stay.')) return;
+  try { for (const k of ['prefs', 'name']) localStorage.removeItem(k); } catch {}
+  location.reload();
+};
+micIcon(false);
+camIcon(false);
+
 openLobby();
 const invited = new URLSearchParams(location.search).get('room');
 if (invited) {
