@@ -170,6 +170,17 @@ input[role=switch]:checked{background:#1890ff}input[role=switch]:checked::before
 #loungeForm{display:flex;gap:8px;margin:10px 14px 16px;padding:8px;border-radius:34px;background:#ffffffa8}
 #loungeText{flex:1;min-width:0;border:0;background:none;color:#1c1c1e;padding:0 14px}
 @media(max-width:430px){#lounge{border-radius:0;width:100vw;height:100dvh}}
+/* rings outside the home page */
+span.ring{display:inline-block;flex:none;vertical-align:middle;line-height:0}
+.ring>span{display:block;line-height:1}.ring>span.spark{position:absolute}.ring>span.orbit,.ring>span.shine{position:absolute}
+.ring>img,.ring>i,.ring>.face{width:var(--a)!important;height:var(--a)!important;margin:0!important;line-height:normal}
+.tile span.ring{margin-bottom:12px}.tile .ring>span{position:absolute;padding-bottom:0;background-color:transparent}
+.tile .ring>span.orbit{background:var(--trail);padding:2px}.tile .ring>span.shine{background:linear-gradient(115deg,transparent 40%,#fffc 50%,transparent 60%) 150% 0/260% 100% no-repeat}
+.ring.mini{margin:3px}.ring.mini::before{inset:-3px;padding:2px}.ring.mini::after{inset:-3px;--aura:4px;--peak:9px}
+#log .ring{float:left;margin:1px 8px 2px 3px}#log .ring>img{float:none;margin:0}
+.profile .ring{margin:10px}.hello .ring{margin:8px}
+/* sparkles must not inherit avatar styles */
+.ring .spark>i{display:block!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;background:none!important;border-radius:0!important;font:normal 13px/1 system-ui!important;color:var(--star)!important}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button">♥ Support / VIP</button></div>
@@ -196,7 +207,7 @@ input[role=switch]:checked{background:#1890ff}input[role=switch]:checked::before
   <p id="vipMsg" class="muted"></p>
   <button type="button" id="payClose">Close</button>
 </dialog>
-<div class="row"><div id="google"></div><img id="myPic" class="pic" alt="" referrerpolicy="no-referrer" hidden><button type="button" id="logout" hidden>Sign out</button></div>
+<div class="row"><div id="google"></div><span id="myPicBox"><img id="myPic" class="pic" alt="" referrerpolicy="no-referrer" hidden></span><button type="button" id="logout" hidden>Sign out</button></div>
 <div class="row"><input id="name" class="grow" maxlength="24" placeholder="Your name"></div>
 <div id="note" class="muted"></div>
 
@@ -324,6 +335,27 @@ const medalText = text => text.replace(/ ✔$/, '').replace(/^(★{1,3}) /, (_, 
 function el(tag, text, cls) { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }
 
 const colours = ['#689f38', '#00897b', '#ef6c00', '#5e35b1', '#c2185b', '#1976d2'];
+const levelOf = name => name.match(/^★*/)[0].length;
+// Wrap a round picture in its plan's rotating ring. Small pictures get a slimmer one.
+function ringed(node, level, size) {
+  if (!level) return node;
+  const small = typeof size === 'number' && size < 44;
+  const ring = el('span', '', 'ring r' + level + (small ? ' mini' : ''));
+  ring.style.setProperty('--a', typeof size === 'number' ? size + 'px' : size);
+  ring.append(node);
+  const layer = name => {
+    const part = el('span', '', name);
+    part.setAttribute('aria-hidden', 'true');
+    ring.append(part);
+    return part;
+  };
+  if (!small) {
+    layer('orbit');
+    layer('shine');
+    layer('spark').append(el('i', '✦'), el('i', '✦'));
+  }
+  return ring;
+}
 function seat(u) {
   const box = el('div', '', 'seat');
   const plain = u.name.replace(/^★+ /, '').replace(/ ✔$/, '');
@@ -337,21 +369,7 @@ function seat(u) {
     if (!u.verified && !u.name.endsWith(' ✔')) face.append(el('small', 'UNVERIFIED'));
     box.append(face);
   }
-  const level = (u.name.match(/^★*/) || [''])[0].length;
-  if (level) {
-    const ring = el('div', '', 'ring r' + level);
-    ring.append(box.firstChild);
-    const layer = name => {
-      const part = el('div', '', name);
-      part.setAttribute('aria-hidden', 'true');
-      ring.append(part);
-      return part;
-    };
-    layer('orbit');
-    layer('shine');
-    layer('spark').append(...Array.from({ length: 2 }, () => el('i', '✦')));
-    box.append(ring);
-  }
+  box.append(ringed(box.firstChild, levelOf(u.name), 'var(--a)'));
   box.append(named(u.name, false));
   return box;
 }
@@ -630,7 +648,7 @@ function people() {
     tile.type = 'button';
     const picture = id === myId ? me?.picture : peers.get(id)?.picture;
     const camera = cameraView(id);
-    tile.append(camera ? camera : picture ? photo(picture.replace(/=s\d+(-c)?$/, '=s512-c')) : el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), named(name, false));
+    tile.append(camera ? camera : picture ? photo(picture.replace(/=s\d+(-c)?$/, '=s512-c')) : ringed(el('i', [...name.replace(/^★+ /, '')][0].toUpperCase()), id === myId ? myLevel : levelOf(name), 48), named(name, false));
     if (id === myId || peers.has(id)) tile.lastChild.append(el('em', id === owner ? 'Owner' : co.includes(id) ? 'Co-owner' : 'Guest', 'role'));
     if (show) tile.append(el('small', id === watching ? 'Watching' : '▶ Watch'));
     tile.onclick = () => { if (show) watch(id); else watch(null); };
@@ -709,7 +727,7 @@ function orbit() {
 function say(name, text, picture, msg, kind = name === 'Watchpair' && !msg && !picture ? 'sysMsg' : '') {
   if (kind && !prefs[kind]) return;
   const line = document.createElement('div');
-  if (picture) line.append(photo(picture));
+  if (picture) line.append(ringed(photo(picture), levelOf(name), 22));
   const who = el('b', '');
   who.append(named(name), ': ');
   const level = name.match(/^★*/)[0].length; // Silver and Gold messages get an animated edge
@@ -1119,7 +1137,7 @@ function face() {
   return el('i', [...myName()][0].toUpperCase());
 }
 function showProfile() {
-  $('meFace').replaceChildren(face());
+  $('meFace').replaceChildren(ringed(face(), myLevel, 84));
   $('meId').textContent = myUid;
   $('meName').textContent = myName();
 }
@@ -1184,7 +1202,7 @@ function addPost(m, fresh) {
   const post = el('div', '', 'post' + (m.by === myUid ? ' mine' : ''));
   post.id = 'post-' + m.msg;
   const who = el('div', '', 'who');
-  who.append(avatar(m.name, m.picture), named(m.name),
+  who.append(ringed(avatar(m.name, m.picture), levelOf(m.name), 36), named(m.name),
     el('small', new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
   const acts = el('div', '', 'acts'), copy = el('button', 'Copy');
   copy.type = 'button';
@@ -1206,7 +1224,7 @@ $('openLounge').onclick = () => {
   if (!myLevel) { say('Watchpair', 'Premium Chat is for Bronze, Silver and Gold members. Rejoin after choosing a plan.'); return $('support').onclick(); }
   unread = 0;
   showUnread();
-  $('helloFace').replaceChildren(face());
+  $('helloFace').replaceChildren(ringed(face(), myLevel, 80));
   $('helloName').textContent = 'Hi, ' + myName() + '!';
   $('loungeNote').textContent = '';
   $('lounge').showModal();
@@ -1244,6 +1262,7 @@ function showLogin() {
   $('logout').hidden = !me;
   $('myPic').hidden = !me?.picture;
   if (me?.picture) $('myPic').src = me.picture;
+  ringMyPic();
   $('name').disabled = !!me;
   $('name').value = me ? me.name : localStorage.getItem('name') || '';
 }
@@ -1291,6 +1310,17 @@ fetch('/auth/config').then(r => r.json()).then(({ clientId }) => {
   document.head.append(tag);
 }).catch(() => {});
 
+// The ring on your own picture at the top, also shown before joining a group.
+async function ringMyPic() {
+  const img = $('myPic');
+  let level = 0;
+  try {
+    const info = await (await fetch('/vip/info')).json();
+    level = info.free ? +stored('plan') || 0 : stored('vip') ? (await checkVip(stored('vip'))).tier : 0;
+  } catch {}
+  $('myPicBox').replaceChildren(me?.picture ? ringed(img, level, 40) : img);
+}
+
 // Support and VIP
 function stored(key) { try { return localStorage.getItem(key) || ''; } catch { return ''; } }
 async function checkVip(code) {
@@ -1317,6 +1347,7 @@ $('support').onclick = async () => {
         for (const x of $('plans').children) x.classList.toggle('on', x === b);
         if (i.free) {
           try { localStorage.setItem('plan', n + 1); } catch {}
+          ringMyPic();
           $('vipMsg').textContent = plan.name + ' is active.' + rejoin();
           return;
         }
@@ -1342,6 +1373,7 @@ $('redeem').onclick = async () => {
     localStorage.setItem('vip', code);
     if (pass) localStorage.setItem('pass', pass);
     $('vipCode').value = '';
+    ringMyPic();
     $('vipMsg').textContent = vipText(until) + (pass ? ' Your verified tick is yours for life.' : ' Sign in with Google to get your lifetime tick.') + rejoin();
   } catch { $('vipMsg').textContent = 'Could not activate. Try again.'; }
 };
