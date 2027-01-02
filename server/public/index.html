@@ -147,6 +147,29 @@ input[role=switch]:checked{background:#1890ff}input[role=switch]:checked::before
 .member{display:flex;gap:10px;align-items:center;margin-bottom:10px;overflow-wrap:anywhere}
 #box{background:var(--panel);color:#fff;border:1px solid var(--line);border-radius:18px;width:min(360px,92vw);overflow-wrap:anywhere}#box::backdrop{background:#000a}#box select{width:100%;margin-bottom:10px}
 @media(max-width:760px){#room,#room.collapsed{grid-template-columns:minmax(0,1fr)}#paneApps,#paneSet{max-height:none}#log{height:260px}}
+/* Premium Chat: light, soft and rounded */
+#openLounge{width:100%;border:0;font-weight:600;color:#1c1c1e;background:linear-gradient(110deg,#f1ecf7,#e4f1d9,#fbe9ee)}
+#unread{display:inline-block;min-width:20px;border-radius:10px;background:#2b87ff;color:#fff;font-size:12px;margin-left:6px;padding:0 6px}
+#lounge{width:min(430px,100vw);height:min(780px,100dvh);max-width:100vw;max-height:100dvh;padding:0;border:0;border-radius:34px;color:#1c1c1e;overflow:hidden;background:linear-gradient(165deg,#f1edf6 0,#f6f6f3 45%,#f1f5e9 70%,#fbecef)}
+#lounge[open]{display:flex;flex-direction:column}#lounge::backdrop{background:#000a}
+#lounge header{display:flex;align-items:center;justify-content:space-between;padding:16px}#lounge h3{margin:0;font-size:21px;font-weight:500}
+#lounge button{color:#1c1c1e;border:0;background:#ffffffc0;box-shadow:0 4px 14px #0000000d;border-radius:24px}
+#lounge .round{width:46px;height:46px;padding:0;border-radius:50%;font-size:20px;flex:none}
+#posts{flex:1;overflow-y:auto;padding:0 16px 12px}
+.hello{display:flex;gap:16px;align-items:center;margin:6px 0 20px;font-size:21px}.hello b{display:block}
+#helloFace img,#helloFace i{width:80px;height:80px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;background:#d9d3e6;font:600 28px system-ui}
+.post{margin-bottom:14px;overflow-wrap:anywhere}
+.post .who{display:flex;gap:8px;align-items:center;margin-bottom:6px;font-weight:600;font-size:13px}
+.post .who img,.post .who i{width:36px;height:36px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;background:#d9d3e6;font-style:normal}
+.post .who small{font-weight:400;color:#8a8a90;margin-left:auto}
+.bubble{background:#ffffffb8;border-radius:22px;padding:14px 16px;font-size:15px;line-height:1.5;box-shadow:0 6px 20px #0000000a}
+.post.mine .bubble{background:linear-gradient(120deg,#e6f1da,#eef4e6)}
+.post .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}#lounge .acts button{font-size:12px;padding:5px 12px}
+#loungeNote{font-size:13px;color:#b3261e;text-align:center}#loungeNote:not(:empty){padding:4px 16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px}#lounge .chips button{white-space:nowrap;font-size:13px;flex:none}
+#loungeForm{display:flex;gap:8px;margin:10px 14px 16px;padding:8px;border-radius:34px;background:#ffffffa8}
+#loungeText{flex:1;min-width:0;border:0;background:none;color:#1c1c1e;padding:0 14px}
+@media(max-width:430px){#lounge{border-radius:0;width:100vw;height:100dvh}}
 </style></head><body>
 <main>
 <div class="row"><h1 class="grow">Watchpair</h1><button id="support" type="button">♥ Support / VIP</button></div>
@@ -218,7 +241,7 @@ input[role=switch]:checked{background:#1890ff}input[role=switch]:checked::before
       <button type="button" id="full" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></button>
       <button type="button" id="collapse" aria-label="Hide panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
     </nav>
-    <div class="pane" id="paneChat"><div id="log"></div>
+    <div class="pane" id="paneChat"><button type="button" id="openLounge">✦ Premium Chat <span id="unread" hidden></span></button><div id="log"></div>
       <form class="row" id="chat"><input id="text" class="grow" maxlength="500" placeholder="Type a message"><button>Send</button></form></div>
     <div class="pane" id="panePeople" hidden></div>
     <div class="pane" id="paneApps" hidden>
@@ -243,6 +266,16 @@ input[role=switch]:checked{background:#1890ff}input[role=switch]:checked::before
     </div>
   </aside>
 </section>
+<dialog id="lounge">
+  <header><button type="button" class="round" id="loungeBack" aria-label="Back">←</button><h3>Premium Chat</h3><button type="button" class="round" id="loungeClose" aria-label="Close">✕</button></header>
+  <div id="posts">
+    <div class="hello"><div id="helloFace"></div><div><span id="helloName"></span><b>Say something premium</b></div></div>
+    <div id="postList"></div>
+  </div>
+  <div id="loungeNote" role="status"></div>
+  <div class="chips"><button type="button">Hello everyone 👋</button><button type="button">What shall we watch? 🎬</button><button type="button">Great one! ✨</button></div>
+  <form id="loungeForm"><input id="loungeText" maxlength="500" placeholder="Message members..." autocomplete="off"><button class="round" aria-label="Send">↑</button></form>
+</dialog>
 <dialog id="box"><h3 id="boxTitle"></h3><div id="boxBody"></div><button type="button" id="boxClose">Close</button></dialog>
 </main>
 
@@ -404,6 +437,11 @@ function leave(message) {
   camStream?.getTracks().forEach(t => t.stop());
   camStream = null;
   camViews.clear();
+  myLevel = 0;
+  unread = 0;
+  showUnread();
+  $('postList').replaceChildren();
+  $('lounge').close();
   mirror.srcObject = null;
   $('box').close();
   live = false;
@@ -609,7 +647,7 @@ function watch(id) {
 
 // A tap anywhere except the screen, the profiles or Full screen stops watching.
 document.addEventListener('click', e => {
-  if (watching && !e.target.closest('#ytbox, #stage, #people, #manage, #panel, #box, #log button, #bar, #tabs')) watch(null);
+  if (watching && !e.target.closest('#ytbox, #stage, #people, #manage, #panel, #box, #lounge, #openLounge, #log button, #bar, #tabs')) watch(null);
 }, true);
 
 function showStage() {
@@ -721,6 +759,8 @@ async function onMessage(e) {
     if (me && !m.signedIn) expired();
     for (const u of m.users) Object.assign(peer(u.id, u.name), { picture: u.picture, uid: u.uid, signed: u.signed });
     myUid = m.uid;
+    myLevel = m.level;
+    for (const post of m.lounge) addPost(post, false);
     signedHere = m.signedIn;
     setVideo(m.yt);
     update(m);
@@ -740,6 +780,9 @@ async function onMessage(e) {
   else if (m.type === 'signal') await signal(m.from, m.data);
   else if (m.type === 'state') { Object.assign(peer(m.id), { sharing: m.sharing, screenId: m.screen, camId: m.cam }); showStage(); }
   else if (m.type === 'social') showSocial(m);
+  else if (m.type === 'pchat') addPost(m, true);
+  else if (m.type === 'pdelete') document.getElementById('post-' + m.msg)?.remove();
+  else if (m.type === 'pnotice') $('loungeNote').textContent = m.text;
   else if (m.type === 'phone') { live = m.live; showStage(); }
   else if (m.type === 'yt') setVideo(m.yt);
   else if (m.type === 'chat') say(m.name, m.text, m.picture, m.msg);
@@ -1132,6 +1175,52 @@ $('clearCache').onclick = () => {
 };
 micIcon(false);
 camIcon(false);
+
+// ---- Premium Chat ----
+let myLevel = 0, unread = 0;
+function showUnread() { $('unread').textContent = unread; $('unread').hidden = !unread; }
+const avatar = (name, picture) => picture ? photo(picture) : el('i', [...name.replace(/^★+ /, '')][0].toUpperCase());
+function addPost(m, fresh) {
+  const post = el('div', '', 'post' + (m.by === myUid ? ' mine' : ''));
+  post.id = 'post-' + m.msg;
+  const who = el('div', '', 'who');
+  who.append(avatar(m.name, m.picture), named(m.name),
+    el('small', new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
+  const acts = el('div', '', 'acts'), copy = el('button', 'Copy');
+  copy.type = 'button';
+  copy.onclick = () => navigator.clipboard.writeText(m.text);
+  acts.append(copy);
+  if (m.by === myUid || manager()) {
+    const del = el('button', 'Delete');
+    del.type = 'button';
+    del.onclick = () => out({ type: 'pdelete', msg: m.msg });
+    acts.append(del);
+  }
+  post.append(who, el('div', m.text, 'bubble'), acts);
+  $('postList').append(post);
+  while ($('postList').children.length > 50) $('postList').firstChild.remove();
+  if ($('lounge').open) $('posts').scrollTop = $('posts').scrollHeight;
+  else if (fresh && m.by !== myUid) { unread++; showUnread(); }
+}
+$('openLounge').onclick = () => {
+  if (!myLevel) { say('Watchpair', 'Premium Chat is for Bronze, Silver and Gold members. Rejoin after choosing a plan.'); return $('support').onclick(); }
+  unread = 0;
+  showUnread();
+  $('helloFace').replaceChildren(face());
+  $('helloName').textContent = 'Hi, ' + myName() + '!';
+  $('loungeNote').textContent = '';
+  $('lounge').showModal();
+  $('posts').scrollTop = $('posts').scrollHeight;
+};
+$('loungeBack').onclick = $('loungeClose').onclick = () => $('lounge').close();
+$('loungeForm').onsubmit = e => {
+  e.preventDefault();
+  if (!$('loungeText').value.trim()) return;
+  $('loungeNote').textContent = '';
+  out({ type: 'pchat', text: $('loungeText').value });
+  $('loungeText').value = '';
+};
+for (const chip of document.querySelectorAll('.chips button')) chip.onclick = () => { $('loungeText').value = chip.textContent; $('loungeText').focus(); };
 
 openLobby();
 const invited = new URLSearchParams(location.search).get('room');
